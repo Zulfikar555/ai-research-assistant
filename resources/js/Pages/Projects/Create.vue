@@ -11,8 +11,8 @@ defineProps({ statuses: { type: Array, required: true } });
     <AuthenticatedLayout>
         <template #header>
             <div>
-                <Link :href="route('projects.index')" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← Semua proyek</Link>
-                <h1 class="mt-2 text-2xl font-semibold text-gray-900">Buat proyek riset</h1>
+                <Link :href="route('projects.index')" class="text-sm font-medium text-forest hover:text-forest-deep">← Semua proyek</Link>
+                <h1 class="mt-2 font-serif text-3xl font-medium text-ink">Buat proyek riset</h1>
             </div>
         </template>
         <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">

@@ -82,38 +82,38 @@ onUnmounted(() => clearTimeout(timer));
 </script>
 
 <template>
-    <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 class="text-sm font-semibold text-gray-900">Impor dari Mendeley</h2>
+    <section class="rounded-sm border border-line bg-surface p-5 transition-colors duration-200 hover:border-line-dark">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Impor dari Mendeley</h2>
 
         <div v-if="!connected" class="mt-2">
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-ink-soft">
                 Mendeley belum terhubung — hubungkan dulu dari dashboard untuk mengimpor library Mendeley ke proyek ini.
             </p>
         </div>
 
         <div v-else class="mt-2 space-y-3">
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-ink-soft">
                 Ambil dokumen dari library Mendeley ke workspace proyek ini. Duplikat (DOI sama atau judul + tahun sama) dilewati, bukan dibuat ganda.
             </p>
 
-            <p v-if="record && record.status !== 'running'" class="text-sm text-gray-900">
+            <p v-if="record && record.status !== 'running'" class="text-sm text-ink">
                 <span class="font-medium">{{ statusLabels[record.status] || record.status }}</span>
-                <span v-if="record.message" class="text-gray-600"> — {{ record.message }}</span>
+                <span v-if="record.message" class="text-ink-soft"> — {{ record.message }}</span>
             </p>
-            <p v-else-if="record && record.status === 'running'" class="text-sm font-medium text-gray-900">
+            <p v-else-if="record && record.status === 'running'" class="text-sm font-medium text-ink">
                 {{ statusLabels.running }}
             </p>
 
             <button
                 type="button"
                 :disabled="starting || record?.status === 'running'"
-                class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+                class="rounded bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-60"
                 @click="start"
             >
                 {{ starting || record?.status === 'running' ? 'Mengimpor…' : 'Impor dari Mendeley' }}
             </button>
         </div>
 
-        <p v-if="error" class="mt-3 text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" class="mt-3 text-sm text-brick">{{ error }}</p>
     </section>
 </template>

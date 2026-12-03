@@ -16,25 +16,25 @@ const props = defineProps({
     <AuthenticatedLayout>
         <template #header>
             <h2
-                class="text-xl font-semibold leading-tight text-gray-800"
+                class="font-serif text-2xl font-medium leading-tight text-ink"
             >
                 Dashboard
             </h2>
         </template>
 
         <div class="py-12">
-            <div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
-                <div
-                    class="overflow-hidden bg-white shadow-sm sm:rounded-lg"
-                >
-                    <div class="p-6 text-gray-900">
+            <div class="mx-auto max-w-7xl space-y-8 sm:px-6 lg:px-8">
+                <div class="anim-fade border-b border-line pb-6">
+                    <p class="font-serif text-2xl font-medium text-ink sm:text-3xl">
                         You're logged in!
-                    </div>
+                    </p>
                 </div>
 
-                <MendeleyConnectionPanel :connection="mendeley" />
+                <div class="grid gap-6 lg:grid-cols-5">
+                    <MendeleyConnectionPanel :connection="mendeley" class="anim-rise anim-delay-1 lg:col-span-3" />
 
-                <TelegramPanel :status="telegram" />
+                    <TelegramPanel :status="telegram" class="anim-rise anim-delay-2 lg:col-span-2" />
+                </div>
             </div>
         </div>
     </AuthenticatedLayout>

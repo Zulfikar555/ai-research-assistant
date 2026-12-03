@@ -82,18 +82,18 @@ onUnmounted(() => clearTimeout(timer));
 </script>
 
 <template>
-    <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Kata kunci riset</h3>
+    <section class="rounded-sm border border-line bg-surface p-5 sm:p-6 transition-colors duration-200 hover:border-line-dark">
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Kata kunci riset</h3>
 
         <div v-if="!set" class="mt-3">
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-ink-soft">
                 Variasi kata kunci pencarian (Bahasa Indonesia + Inggris) dibuat AI dari judul dan deskripsi proyek —
                 sinonim, istilah terkait, dan perluasan akronim. Klik satu kata kunci untuk langsung mencari jurnal.
             </p>
             <button
                 type="button"
                 :disabled="starting"
-                class="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+                class="mt-3 rounded bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-60"
                 @click="start"
             >
                 {{ starting ? 'Memulai…' : 'Generate kata kunci' }}
@@ -101,42 +101,42 @@ onUnmounted(() => clearTimeout(timer));
         </div>
 
         <div v-else class="mt-3 space-y-4">
-            <p class="text-sm text-gray-900">
+            <p class="text-sm text-ink">
                 <span class="font-medium">{{ statusLabels[set.status] || set.status }}</span>
             </p>
 
-            <p v-if="set.status === 'failed' && set.error_message" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+            <p v-if="set.status === 'failed' && set.error_message" class="rounded bg-brick-soft px-3 py-2 text-sm text-brick">
                 {{ set.error_message }}
             </p>
 
             <div v-if="set.status === 'done'">
                 <div v-if="set.keywords_id?.length">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Bahasa Indonesia</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-ink-soft">Bahasa Indonesia</p>
                     <div class="mt-2 flex flex-wrap gap-2">
                         <Link
                             v-for="keyword in set.keywords_id"
                             :key="'id-' + keyword"
                             :href="route('projects.search', { project: projectId, q: keyword })"
-                            class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+                            class="rounded-sm border border-forest/30 bg-forest-soft px-3 py-1.5 text-sm font-medium text-forest hover:bg-forest/10"
                         >
                             {{ keyword }}
                         </Link>
                     </div>
                 </div>
                 <div v-if="set.keywords_en?.length" class="mt-3">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">English</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-ink-soft">English</p>
                     <div class="mt-2 flex flex-wrap gap-2">
                         <Link
                             v-for="keyword in set.keywords_en"
                             :key="'en-' + keyword"
                             :href="route('projects.search', { project: projectId, q: keyword })"
-                            class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+                            class="rounded-sm border border-forest/30 bg-forest-soft px-3 py-1.5 text-sm font-medium text-forest hover:bg-forest/10"
                         >
                             {{ keyword }}
                         </Link>
                     </div>
                 </div>
-                <p v-if="!set.keywords_id?.length && !set.keywords_en?.length" class="text-sm italic text-gray-500">
+                <p v-if="!set.keywords_id?.length && !set.keywords_en?.length" class="text-sm italic text-ink-soft">
                     Tidak ada kata kunci yang dihasilkan.
                 </p>
             </div>
@@ -146,7 +146,7 @@ onUnmounted(() => clearTimeout(timer));
                     v-if="set.status === 'done' || set.status === 'failed'"
                     type="button"
                     :disabled="starting"
-                    class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-60"
+                    class="rounded border border-line-dark bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-paper disabled:opacity-60"
                     @click="start"
                 >
                     {{ starting ? 'Memulai…' : 'Generate ulang' }}
@@ -154,9 +154,9 @@ onUnmounted(() => clearTimeout(timer));
             </div>
         </div>
 
-        <p v-if="error" class="mt-3 text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" class="mt-3 text-sm text-brick">{{ error }}</p>
 
-        <p class="mt-4 text-xs text-gray-500">
+        <p class="mt-4 text-xs text-ink-soft">
             Kata kunci hanya istilah pencarian dari topik proyek — bukan judul paper, DOI, atau nama penulis.
         </p>
     </section>

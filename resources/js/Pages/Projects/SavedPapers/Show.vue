@@ -23,9 +23,9 @@ const providerLabels = {
 };
 
 const pdfLabels = {
-    available: { text: 'PDF tersedia (akses terbuka)', class: 'bg-emerald-50 text-emerald-700' },
-    limited: { text: 'Akses terbatas — tautan ke halaman penerbit', class: 'bg-amber-50 text-amber-700' },
-    unavailable: { text: 'PDF tidak tersedia pada metadata', class: 'bg-gray-100 text-gray-600' },
+    available: { text: 'PDF tersedia (akses terbuka)', class: 'bg-forest-soft text-forest' },
+    limited: { text: 'Akses terbatas — tautan ke halaman penerbit', class: 'bg-honey-soft text-honey' },
+    unavailable: { text: 'PDF tidak tersedia pada metadata', class: 'bg-paper text-ink-soft' },
 };
 
 const notesForm = useForm({ notes: props.savedPaper.notes ?? '' });
@@ -47,94 +47,94 @@ function removeSaved() {
     <AuthenticatedLayout>
         <template #header>
             <div>
-                <Link :href="route('projects.papers.index', project.id)" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← Jurnal tersimpan</Link>
-                <h1 class="mt-2 text-2xl font-semibold text-gray-900">Detail jurnal tersimpan</h1>
-                <p class="mt-1 text-sm text-gray-500">{{ project.title }} · sumber {{ providerLabels[paper.provider] || paper.provider || '—' }}</p>
+                <Link :href="route('projects.papers.index', project.id)" class="text-sm font-medium text-forest hover:text-forest-deep">← Jurnal tersimpan</Link>
+                <h1 class="mt-2 font-serif text-3xl font-medium text-ink">Detail jurnal tersimpan</h1>
+                <p class="mt-1 text-sm text-ink-soft">{{ project.title }} · sumber {{ providerLabels[paper.provider] || paper.provider || '—' }}</p>
             </div>
         </template>
 
         <main class="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-            <article class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+            <article class="rounded-sm border border-line bg-surface p-6 transition-colors duration-200 hover:border-line-dark sm:p-8">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700">{{ providerLabels[paper.provider] || paper.provider || '—' }}</span>
-                    <span class="rounded-full px-2.5 py-1 text-xs font-medium" :class="pdfLabels[paper.pdf_status]?.class || pdfLabels.unavailable.class">
+                    <span class="rounded-sm bg-forest-soft px-2.5 py-1 text-xs font-medium text-forest">{{ providerLabels[paper.provider] || paper.provider || '—' }}</span>
+                    <span class="rounded-sm px-2.5 py-1 text-xs font-medium" :class="pdfLabels[paper.pdf_status]?.class || pdfLabels.unavailable.class">
                         {{ pdfLabels[paper.pdf_status]?.text || pdfLabels.unavailable.text }}
                     </span>
-                    <span v-if="paper.open_access" class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Akses terbuka (open access)</span>
-                    <span v-if="fullText?.status === 'ready'" class="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700">Full text tersedia ({{ Number(fullText.text_chars || 0).toLocaleString('id-ID') }} karakter)</span>
+                    <span v-if="paper.open_access" class="rounded-sm bg-forest-soft px-2.5 py-1 text-xs font-medium text-forest">Akses terbuka (open access)</span>
+                    <span v-if="fullText?.status === 'ready'" class="rounded-sm bg-forest-soft px-2.5 py-1 text-xs font-medium text-forest">Full text tersedia ({{ Number(fullText.text_chars || 0).toLocaleString('id-ID') }} karakter)</span>
                 </div>
 
-                <h2 class="mt-4 text-xl font-semibold leading-8 text-gray-900">{{ paper.title }}</h2>
+                <h2 class="mt-4 font-serif text-2xl font-medium leading-snug text-ink">{{ paper.title }}</h2>
 
-                <dl class="mt-6 grid gap-4 border-t border-gray-100 pt-5 text-sm sm:grid-cols-2">
+                <dl class="mt-6 grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-2">
                     <div>
-                        <dt class="font-medium text-gray-500">Penulis</dt>
-                        <dd class="mt-1 text-gray-900">{{ paper.authors?.length ? paper.authors.join(', ') : 'Tidak tercantum pada metadata sumber' }}</dd>
+                        <dt class="font-medium text-ink-soft">Penulis</dt>
+                        <dd class="mt-1 text-ink">{{ paper.authors?.length ? paper.authors.join(', ') : 'Tidak tercantum pada metadata sumber' }}</dd>
                     </div>
                     <div>
-                        <dt class="font-medium text-gray-500">Tahun</dt>
-                        <dd class="mt-1 text-gray-900">{{ paper.year ?? 'Tidak tersedia' }}</dd>
+                        <dt class="font-medium text-ink-soft">Tahun</dt>
+                        <dd class="mt-1 text-ink">{{ paper.year ?? 'Tidak tersedia' }}</dd>
                     </div>
                     <div>
-                        <dt class="font-medium text-gray-500">Penerbit / jurnal</dt>
-                        <dd class="mt-1 text-gray-900">{{ paper.source || paper.publisher || 'Tidak tersedia' }}</dd>
+                        <dt class="font-medium text-ink-soft">Penerbit / jurnal</dt>
+                        <dd class="mt-1 text-ink">{{ paper.source || paper.publisher || 'Tidak tersedia' }}</dd>
                     </div>
                     <div>
-                        <dt class="font-medium text-gray-500">DOI</dt>
-                        <dd class="mt-1 break-all text-gray-900">
-                            <a v-if="paper.doi" :href="`https://doi.org/${paper.doi}`" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:text-indigo-900">{{ paper.doi }}</a>
+                        <dt class="font-medium text-ink-soft">DOI</dt>
+                        <dd class="mt-1 break-all text-ink">
+                            <a v-if="paper.doi" :href="`https://doi.org/${paper.doi}`" target="_blank" rel="noopener noreferrer" class="text-forest hover:text-forest-deep">{{ paper.doi }}</a>
                             <span v-else>Tidak tersedia</span>
                         </dd>
                     </div>
                     <div class="sm:col-span-2">
-                        <dt class="font-medium text-gray-500">Tautan sumber asli</dt>
+                        <dt class="font-medium text-ink-soft">Tautan sumber asli</dt>
                         <dd class="mt-1 break-all">
-                            <a v-if="paper.doi" :href="`https://doi.org/${paper.doi}`" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:text-indigo-900">https://doi.org/{{ paper.doi }}</a>
-                            <span v-else class="text-gray-900">Tidak tersedia</span>
+                            <a v-if="paper.doi" :href="`https://doi.org/${paper.doi}`" target="_blank" rel="noopener noreferrer" class="text-forest hover:text-forest-deep">https://doi.org/{{ paper.doi }}</a>
+                            <span v-else class="text-ink">Tidak tersedia</span>
                         </dd>
                     </div>
                 </dl>
 
-                <h3 class="mt-8 text-sm font-semibold uppercase tracking-wide text-gray-500">Abstrak</h3>
-                <p v-if="paper.abstract" class="mt-2 whitespace-pre-line text-sm leading-7 text-gray-800">{{ paper.abstract }}</p>
-                <p v-else class="mt-2 text-sm italic text-gray-500">Abstrak tidak disediakan oleh sumber ini. Aplikasi tidak menulis abstrak sendiri.</p>
+                <h3 class="mt-8 text-sm font-semibold uppercase tracking-wide text-ink-soft">Abstrak</h3>
+                <p v-if="paper.abstract" class="mt-2 whitespace-pre-line text-sm leading-7 text-ink">{{ paper.abstract }}</p>
+                <p v-else class="mt-2 text-sm italic text-ink-soft">Abstrak tidak disediakan oleh sumber ini. Aplikasi tidak menulis abstrak sendiri.</p>
 
-                <div class="mt-8 flex flex-wrap gap-3 border-t border-gray-100 pt-5">
+                <div class="mt-8 flex flex-wrap gap-3 border-t border-line pt-5">
                     <a
                         v-if="paper.pdf_url"
                         :href="paper.pdf_url"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+                        class="rounded bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-deep"
                     >
                         Buka PDF
                     </a>
                     <a
                         v-if="paper.doi || paper.pdf_url"
                         :href="route('projects.papers.download', { project: props.project.id, savedPaper: props.savedPaper.id })"
-                        class="rounded-lg border border-indigo-600 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50"
+                        class="rounded border border-forest bg-surface px-4 py-2.5 text-sm font-semibold text-forest hover:bg-forest-soft"
                     >
                         Download PDF
                     </a>
-                    <span v-else class="rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-medium text-gray-600">PDF tidak tersedia</span>
+                    <span v-else class="rounded bg-paper px-4 py-2.5 text-sm font-medium text-ink-soft">PDF tidak tersedia</span>
                     <a
                         :href="route('projects.papers.exports.download', { project: props.project.id, savedPaper: props.savedPaper.id, format: 'ris' })"
-                        class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                        class="rounded border border-line-dark bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-paper"
                     >
                         Ekspor RIS
                     </a>
                     <a
                         :href="route('projects.papers.exports.download', { project: props.project.id, savedPaper: props.savedPaper.id, format: 'bibtex' })"
-                        class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                        class="rounded border border-line-dark bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-paper"
                     >
                         Ekspor BibTeX
                     </a>
-                    <button type="button" class="rounded-lg border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50" @click="removeSaved">
+                    <button type="button" class="rounded border border-brick/40 px-4 py-2.5 text-sm font-semibold text-brick hover:bg-brick-soft" @click="removeSaved">
                         Hapus dari workspace
                     </button>
                 </div>
 
-                <p class="mt-6 text-xs text-gray-500">
+                <p class="mt-6 text-xs text-ink-soft">
                     "Download PDF" mengunduh PDF open access dari sumber legal (atau Unpaywall bila tersedia) dan tidak menyimpan salinan di server; bila tidak ada PDF legal, unduhan ditolak dengan alasan yang jelas.
                 </p>
             </article>
@@ -153,22 +153,22 @@ function removeSaved() {
                 :full-text-chars="fullText?.text_chars ?? 0"
             />
 
-            <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Catatan</h3>
+            <section class="rounded-sm border border-line bg-surface p-5 sm:p-6">
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Catatan</h3>
                 <form class="mt-3" @submit.prevent="saveNotes">
                     <textarea
                         v-model="notesForm.notes"
                         rows="3"
                         maxlength="2000"
                         placeholder="Catatan pribadi tentang jurnal ini (misalnya: relevan untuk bab 2, metode mirip)…"
-                        class="w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        class="w-full rounded border-line-dark text-sm focus:border-forest focus:ring-forest"
                     />
-                    <p v-if="notesForm.errors.notes" class="mt-2 text-sm text-red-600">{{ notesForm.errors.notes }}</p>
+                    <p v-if="notesForm.errors.notes" class="mt-2 text-sm text-brick">{{ notesForm.errors.notes }}</p>
                     <div class="mt-3 flex items-center gap-3">
-                        <button type="submit" :disabled="notesForm.processing" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60">
+                        <button type="submit" :disabled="notesForm.processing" class="rounded bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-60">
                             Simpan catatan
                         </button>
-                        <p v-if="notesForm.recentlySuccessful" class="text-sm font-medium text-emerald-700">Catatan tersimpan.</p>
+                        <p v-if="notesForm.recentlySuccessful" class="text-sm font-medium text-forest">Catatan tersimpan.</p>
                     </div>
                 </form>
             </section>

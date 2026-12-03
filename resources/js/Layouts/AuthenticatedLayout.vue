@@ -12,9 +12,9 @@ const showingNavigationDropdown = ref(false);
 
 <template>
     <div>
-        <div class="min-h-screen bg-gray-100">
+        <div class="min-h-screen bg-paper">
             <nav
-                class="border-b border-gray-100 bg-white"
+                class="border-b border-line bg-surface"
             >
                 <!-- Primary Navigation Menu -->
                 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -22,10 +22,11 @@ const showingNavigationDropdown = ref(false);
                         <div class="flex">
                             <!-- Logo -->
                             <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
+                                <Link :href="route('dashboard')" class="flex items-center gap-2.5">
                                     <ApplicationLogo
-                                        class="block h-9 w-auto fill-current text-gray-800"
+                                        class="block h-9 w-auto fill-current text-ink"
                                     />
+                                    <span class="font-serif text-xl leading-none text-ink">Riset AI</span>
                                 </Link>
                             </div>
 
@@ -53,10 +54,10 @@ const showingNavigationDropdown = ref(false);
                             <div class="relative ms-3">
                                 <Dropdown align="right" width="48">
                                     <template #trigger>
-                                        <span class="inline-flex rounded-md">
+                                        <span class="inline-flex rounded-sm">
                                             <button
                                                 type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none"
+                                                class="inline-flex items-center rounded-sm border border-transparent bg-surface px-3 py-2 text-sm font-medium leading-4 text-ink-soft transition duration-150 ease-in-out hover:text-ink focus:outline-none"
                                             >
                                                 {{ $page.props.auth.user.name }}
 
@@ -101,7 +102,7 @@ const showingNavigationDropdown = ref(false);
                                     showingNavigationDropdown =
                                         !showingNavigationDropdown
                                 "
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
+                                class="inline-flex items-center justify-center rounded-sm p-2 text-ink-faint transition duration-150 ease-in-out hover:bg-paper hover:text-ink-soft focus:bg-paper focus:text-ink-soft focus:outline-none"
                             >
                                 <svg
                                     class="h-6 w-6"
@@ -162,15 +163,15 @@ const showingNavigationDropdown = ref(false);
 
                     <!-- Responsive Settings Options -->
                     <div
-                        class="border-t border-gray-200 pb-1 pt-4"
+                        class="border-t border-line pb-1 pt-4"
                     >
                         <div class="px-4">
                             <div
-                                class="text-base font-medium text-gray-800"
+                                class="text-base font-medium text-ink"
                             >
                                 {{ $page.props.auth.user.name }}
                             </div>
-                            <div class="text-sm font-medium text-gray-500">
+                            <div class="text-sm font-medium text-ink-soft">
                                 {{ $page.props.auth.user.email }}
                             </div>
                         </div>
@@ -195,13 +196,13 @@ const showingNavigationDropdown = ref(false);
             <div v-if="$page.props.flash?.success || $page.props.flash?.error" class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
                 <div
                     v-if="$page.props.flash?.success"
-                    class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                    class="rounded border border-forest/25 bg-forest-soft px-4 py-3 text-sm text-forest"
                 >
                     {{ $page.props.flash.success }}
                 </div>
                 <div
                     v-if="$page.props.flash?.error"
-                    class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800"
+                    class="rounded border border-brick/25 bg-brick-soft px-4 py-3 text-sm text-brick"
                 >
                     {{ $page.props.flash.error }}
                 </div>
@@ -209,7 +210,7 @@ const showingNavigationDropdown = ref(false);
 
             <!-- Page Heading -->
             <header
-                class="bg-white shadow"
+                class="border-b border-line"
                 v-if="$slots.header"
             >
                 <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">

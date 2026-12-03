@@ -25,7 +25,7 @@ const submit = () => {
         <Head title="Register" />
 
         <form @submit.prevent="submit">
-            <div>
+            <div class="anim-rise anim-delay-2">
                 <InputLabel for="name" value="Name" />
 
                 <TextInput
@@ -41,7 +41,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.name" />
             </div>
 
-            <div class="mt-4">
+            <div class="anim-rise anim-delay-3 mt-4">
                 <InputLabel for="email" value="Email" />
 
                 <TextInput
@@ -56,7 +56,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
+            <div class="anim-rise anim-delay-3 mt-4">
                 <InputLabel for="password" value="Password" />
 
                 <TextInput
@@ -71,7 +71,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4">
+            <div class="anim-rise anim-delay-4 mt-4">
                 <InputLabel
                     for="password_confirmation"
                     value="Confirm Password"
@@ -92,10 +92,10 @@ const submit = () => {
                 />
             </div>
 
-            <div class="mt-4 flex items-center justify-end">
+            <div class="anim-rise anim-delay-4 mt-4 flex items-center justify-end">
                 <Link
                     :href="route('login')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                    class="rounded-sm text-sm text-ink-soft underline hover:text-ink focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2"
                 >
                     Already registered?
                 </Link>

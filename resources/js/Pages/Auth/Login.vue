@@ -33,12 +33,12 @@ const submit = () => {
     <GuestLayout>
         <Head title="Log in" />
 
-        <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
+        <div v-if="status" class="mb-4 text-sm font-medium text-forest">
             {{ status }}
         </div>
 
         <form @submit.prevent="submit">
-            <div>
+            <div class="anim-rise anim-delay-2">
                 <InputLabel for="email" value="Email" />
 
                 <TextInput
@@ -54,7 +54,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
+            <div class="anim-rise anim-delay-3 mt-4">
                 <InputLabel for="password" value="Password" />
 
                 <TextInput
@@ -69,20 +69,20 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4 block">
+            <div class="anim-rise anim-delay-3 mt-4 block">
                 <label class="flex items-center">
                     <Checkbox name="remember" v-model:checked="form.remember" />
-                    <span class="ms-2 text-sm text-gray-600"
+                    <span class="ms-2 text-sm text-ink-soft"
                         >Remember me</span
                     >
                 </label>
             </div>
 
-            <div class="mt-4 flex items-center justify-end">
+            <div class="anim-rise anim-delay-4 mt-4 flex items-center justify-end">
                 <Link
                     v-if="canResetPassword"
                     :href="route('password.request')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                    class="rounded-sm text-sm text-ink-soft underline hover:text-ink focus:outline-none focus:ring-2 focus:ring-forest focus:ring-offset-2"
                 >
                     Forgot your password?
                 </Link>

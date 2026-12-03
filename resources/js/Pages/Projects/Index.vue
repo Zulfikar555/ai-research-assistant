@@ -25,40 +25,40 @@ function statusLabel(status) {
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <p class="text-sm font-medium text-indigo-600">Workspace</p>
-                    <h1 class="mt-1 text-2xl font-semibold text-gray-900">Proyek riset</h1>
+                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-forest">Workspace</p>
+                    <h1 class="mt-1 font-serif text-3xl font-medium text-ink">Proyek riset</h1>
                 </div>
-                <Link :href="route('projects.create')" class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">Buat proyek</Link>
+                <Link :href="route('projects.create')" class="rounded bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-deep">Buat proyek</Link>
             </div>
         </template>
 
         <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <div v-if="flash.success" class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{{ flash.success }}</div>
-            <div v-if="projects.data.length" class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <ul class="divide-y divide-gray-100">
-                    <li v-for="project in projects.data" :key="project.id" class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div v-if="flash.success" class="mb-6 rounded border border-forest/25 bg-forest-soft px-4 py-3 text-sm text-forest" role="status">{{ flash.success }}</div>
+            <div v-if="projects.data.length" class="overflow-hidden rounded-sm border border-line bg-surface">
+                <ul class="divide-y divide-line">
+                    <li v-for="(project, index) in projects.data" :key="project.id" class="anim-fade flex flex-col gap-4 p-5 transition-colors duration-200 hover:bg-paper sm:flex-row sm:items-center sm:justify-between" :style="{ animationDelay: Math.min(index, 5) * 60 + 'ms' }">
                         <div class="min-w-0">
-                            <Link :href="route('projects.show', project.id)" class="text-lg font-semibold text-gray-900 hover:text-indigo-700">{{ project.title }}</Link>
-                            <p class="mt-1 line-clamp-2 text-sm text-gray-600">{{ project.description || 'Belum ada deskripsi.' }}</p>
-                            <span class="mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-medium" :class="project.status === 'archived' ? 'bg-gray-100 text-gray-700' : 'bg-emerald-50 text-emerald-700'">{{ statusLabel(project.status) }}</span>
+                            <Link :href="route('projects.show', project.id)" class="link-underline font-serif text-xl font-medium text-ink hover:text-forest">{{ project.title }}</Link>
+                            <p class="mt-1 line-clamp-2 text-sm text-ink-soft">{{ project.description || 'Belum ada deskripsi.' }}</p>
+                            <span class="mt-3 inline-flex rounded-sm px-2.5 py-1 text-xs font-medium" :class="project.status === 'archived' ? 'bg-paper text-ink' : 'bg-forest-soft text-forest'">{{ statusLabel(project.status) }}</span>
                         </div>
                         <div class="flex shrink-0 items-center gap-3 text-sm">
-                            <Link :href="route('projects.edit', project.id)" class="font-medium text-indigo-700 hover:text-indigo-900">Ubah</Link>
-                            <button type="button" class="font-medium text-red-600 hover:text-red-800" @click="removeProject(project)">Hapus</button>
+                            <Link :href="route('projects.edit', project.id)" class="font-medium text-forest hover:text-forest-deep">Ubah</Link>
+                            <button type="button" class="font-medium text-brick hover:text-brick-deep" @click="removeProject(project)">Hapus</button>
                         </div>
                     </li>
                 </ul>
-                <nav v-if="projects.links.length > 3" class="flex flex-wrap gap-2 border-t border-gray-100 p-4" aria-label="Navigasi halaman">
+                <nav v-if="projects.links.length > 3" class="flex flex-wrap gap-2 border-t border-line p-4" aria-label="Navigasi halaman">
                     <template v-for="(link, index) in projects.links" :key="index">
-                        <span v-if="!link.url" class="rounded-md px-3 py-2 text-sm text-gray-400" v-html="link.label" />
-                        <Link v-else :href="link.url" class="rounded-md px-3 py-2 text-sm" :class="link.active ? 'bg-indigo-600 text-white' : 'text-gray-700 hover:bg-gray-100'" v-html="link.label" />
+                        <span v-if="!link.url" class="rounded-sm px-3 py-2 text-sm text-ink-faint" v-html="link.label" />
+                        <Link v-else :href="link.url" class="rounded-sm px-3 py-2 text-sm" :class="link.active ? 'bg-forest text-white' : 'text-ink hover:bg-paper'" v-html="link.label" />
                     </template>
                 </nav>
             </div>
-            <section v-else class="rounded-xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center">
-                <h2 class="text-lg font-semibold text-gray-900">Belum ada proyek riset</h2>
-                <p class="mt-2 text-sm text-gray-600">Buat proyek untuk mulai mengatur pekerjaan riset Anda.</p>
-                <Link :href="route('projects.create')" class="mt-5 inline-flex rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Buat proyek pertama</Link>
+            <section v-else class="rounded-sm border border-dashed border-line-dark bg-surface px-6 py-14 text-center">
+                <h2 class="font-serif text-2xl font-medium text-ink">Belum ada proyek riset</h2>
+                <p class="mt-2 text-sm text-ink-soft">Buat proyek untuk mulai mengatur pekerjaan riset Anda.</p>
+                <Link :href="route('projects.create')" class="mt-5 inline-flex rounded bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-deep">Buat proyek pertama</Link>
             </section>
         </main>
     </AuthenticatedLayout>

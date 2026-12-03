@@ -11,8 +11,8 @@ defineProps({ project: { type: Object, required: true }, statuses: { type: Array
     <AuthenticatedLayout>
         <template #header>
             <div>
-                <Link :href="route('projects.show', project.id)" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← Kembali ke proyek</Link>
-                <h1 class="mt-2 text-2xl font-semibold text-gray-900">Ubah proyek riset</h1>
+                <Link :href="route('projects.show', project.id)" class="text-sm font-medium text-forest hover:text-forest-deep">← Kembali ke proyek</Link>
+                <h1 class="mt-2 font-serif text-3xl font-medium text-ink">Ubah proyek riset</h1>
             </div>
         </template>
         <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">

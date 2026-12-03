@@ -23,9 +23,9 @@ const statusLabels = {
 };
 
 const qualityLabels = {
-    passed: { text: 'Lolos pemeriksaan kualitas', class: 'bg-emerald-50 text-emerald-700' },
-    flagged: { text: 'Ditandai — sebagian klaim dibuang karena tidak didukung bukti', class: 'bg-amber-50 text-amber-700' },
-    failed: { text: 'Pemeriksaan kualitas gagal', class: 'bg-red-50 text-red-700' },
+    passed: { text: 'Lolos pemeriksaan kualitas', class: 'bg-forest-soft text-forest' },
+    flagged: { text: 'Ditandai — sebagian klaim dibuang karena tidak didukung bukti', class: 'bg-honey-soft text-honey' },
+    failed: { text: 'Pemeriksaan kualitas gagal', class: 'bg-brick-soft text-brick' },
 };
 
 function statusUrl(id) {
@@ -96,22 +96,22 @@ onUnmounted(() => clearTimeout(timer));
 </script>
 
 <template>
-    <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Analisis AI</h3>
+    <section class="rounded-sm border border-line bg-surface p-5 sm:p-6 transition-colors duration-200 hover:border-line-dark">
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Analisis AI</h3>
 
         <div v-if="!analysis" class="mt-3">
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-ink-soft">
                 Analisis literatur oleh AI berdasarkan abstrak (atau metadata bila paper tidak punya abstrak).
                 Setiap klaim dilengkapi kutipan bukti dari sumbernya.
             </p>
-            <p v-if="fullTextAvailable" class="mt-2 text-sm text-emerald-700">
+            <p v-if="fullTextAvailable" class="mt-2 text-sm text-forest">
                 Full text tersedia ({{ Number(fullTextChars || 0).toLocaleString('id-ID') }} karakter) — analisis full text memakai teks lengkap dari PDF open access.
             </p>
             <div class="mt-3 flex flex-wrap gap-3">
                 <button
                     type="button"
                     :disabled="starting"
-                    class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+                    class="rounded bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-60"
                     @click="start(false)"
                 >
                     {{ starting ? 'Memulai…' : 'Analisis dengan AI' }}
@@ -120,7 +120,7 @@ onUnmounted(() => clearTimeout(timer));
                     v-if="fullTextAvailable"
                     type="button"
                     :disabled="starting"
-                    class="rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50 disabled:opacity-60"
+                    class="rounded border border-forest bg-surface px-4 py-2 text-sm font-semibold text-forest hover:bg-forest-soft disabled:opacity-60"
                     @click="start(true)"
                 >
                     {{ starting ? 'Memulai…' : 'Analisis full text' }}
@@ -129,24 +129,24 @@ onUnmounted(() => clearTimeout(timer));
         </div>
 
         <div v-else class="mt-3 space-y-3">
-            <p class="text-sm text-gray-900">
+            <p class="text-sm text-ink">
                 <span class="font-medium">{{ statusLabels[analysis.status] || analysis.status }}</span>
-                <span v-if="analysis.input_scope" class="text-gray-500">
+                <span v-if="analysis.input_scope" class="text-ink-soft">
                     · sumber: {{ analysis.input_scope === 'abstract' ? 'abstrak' : analysis.input_scope === 'full_text' ? 'full text' : 'metadata saja' }}
                 </span>
             </p>
 
             <p v-if="analysis.status === 'done' && analysis.quality_status && qualityLabels[analysis.quality_status]" class="text-xs">
-                <span class="rounded-full px-2.5 py-1 font-medium" :class="qualityLabels[analysis.quality_status].class">
+                <span class="rounded-sm px-2.5 py-1 font-medium" :class="qualityLabels[analysis.quality_status].class">
                     {{ qualityLabels[analysis.quality_status].text }}
                 </span>
             </p>
 
-            <p v-if="analysis.status === 'done' && analysis.relevance_score !== null && analysis.relevance_score !== undefined" class="text-sm text-gray-700">
-                Relevansi terhadap topik proyek: <span class="font-semibold text-gray-900">{{ analysis.relevance_score }}/100</span>
+            <p v-if="analysis.status === 'done' && analysis.relevance_score !== null && analysis.relevance_score !== undefined" class="text-sm text-ink">
+                Relevansi terhadap topik proyek: <span class="font-semibold text-ink">{{ analysis.relevance_score }}/100</span>
             </p>
 
-            <p v-if="analysis.status === 'failed' && analysis.error_message" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+            <p v-if="analysis.status === 'failed' && analysis.error_message" class="rounded bg-brick-soft px-3 py-2 text-sm text-brick">
                 {{ analysis.error_message }}
             </p>
 
@@ -154,7 +154,7 @@ onUnmounted(() => clearTimeout(timer));
                 <Link
                     v-if="analysis.status === 'done'"
                     :href="route('projects.papers.analyses.show', { project: projectId, savedPaper: savedPaperId, analysis: analysis.id })"
-                    class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+                    class="rounded bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep"
                 >
                     Lihat hasil analisis →
                 </Link>
@@ -162,7 +162,7 @@ onUnmounted(() => clearTimeout(timer));
                     v-if="analysis.status === 'done' || analysis.status === 'failed'"
                     type="button"
                     :disabled="starting"
-                    class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-60"
+                    class="rounded border border-line-dark bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-paper disabled:opacity-60"
                     @click="start(false)"
                 >
                     {{ starting ? 'Memulai…' : 'Analisis ulang' }}
@@ -171,7 +171,7 @@ onUnmounted(() => clearTimeout(timer));
                     v-if="fullTextAvailable && (analysis.status === 'done' || analysis.status === 'failed') && analysis.input_scope !== 'full_text'"
                     type="button"
                     :disabled="starting"
-                    class="rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50 disabled:opacity-60"
+                    class="rounded border border-forest bg-surface px-4 py-2 text-sm font-semibold text-forest hover:bg-forest-soft disabled:opacity-60"
                     @click="start(true)"
                 >
                     {{ starting ? 'Memulai…' : 'Analisis full text' }}
@@ -179,9 +179,9 @@ onUnmounted(() => clearTimeout(timer));
             </div>
         </div>
 
-        <p v-if="error" class="mt-3 text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" class="mt-3 text-sm text-brick">{{ error }}</p>
 
-        <p class="mt-4 text-xs text-gray-500">
+        <p class="mt-4 text-xs text-ink-soft">
             Analisis AI tidak pernah mengarang metadata, judul, atau DOI — klaim tanpa kutipan bukti dari sumber akan dibuang otomatis.
         </p>
     </section>

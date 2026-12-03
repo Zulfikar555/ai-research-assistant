@@ -6,9 +6,9 @@ const props = defineProps({
 });
 
 const statusMeta = {
-    verified: { text: 'Metadata terverifikasi', class: 'bg-emerald-50 text-emerald-700' },
-    partial: { text: 'Terverifikasi sebagian', class: 'bg-amber-50 text-amber-700' },
-    unverified: { text: 'Belum terverifikasi', class: 'bg-gray-100 text-gray-600' },
+    verified: { text: 'Metadata terverifikasi', class: 'bg-forest-soft text-forest' },
+    partial: { text: 'Terverifikasi sebagian', class: 'bg-honey-soft text-honey' },
+    unverified: { text: 'Belum terverifikasi', class: 'bg-paper text-ink-soft' },
 };
 
 const fieldLabels = {
@@ -20,9 +20,9 @@ const fieldLabels = {
 };
 
 const fieldStatusMeta = {
-    match: { text: 'Cocok', class: 'bg-emerald-50 text-emerald-700' },
-    mismatch: { text: 'Tidak cocok', class: 'bg-red-50 text-red-700' },
-    unverifiable: { text: 'Tidak dapat dicek', class: 'bg-gray-100 text-gray-600' },
+    match: { text: 'Cocok', class: 'bg-forest-soft text-forest' },
+    mismatch: { text: 'Tidak cocok', class: 'bg-brick-soft text-brick' },
+    unverifiable: { text: 'Tidak dapat dicek', class: 'bg-paper text-ink-soft' },
 };
 
 const status = computed(() => props.validation?.status ?? 'unverified');
@@ -37,37 +37,37 @@ function displayValue(value) {
 </script>
 
 <template>
-    <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+    <section class="rounded-sm border border-line bg-surface p-5 sm:p-6 transition-colors duration-200 hover:border-line-dark">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Validasi metadata</h3>
-            <span class="rounded-full px-2.5 py-1 text-xs font-medium" :class="isRateLimited ? 'bg-amber-50 text-amber-800' : (statusMeta[status]?.class || statusMeta.unverified.class)">
+            <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Validasi metadata</h3>
+            <span class="rounded-sm px-2.5 py-1 text-xs font-medium" :class="isRateLimited ? 'bg-honey-soft text-honey' : (statusMeta[status]?.class || statusMeta.unverified.class)">
                 {{ isRateLimited ? 'Validasi tertunda — rate limit' : (statusMeta[status]?.text || statusMeta.unverified.text) }}
             </span>
         </div>
 
-        <p v-if="isRateLimited" class="mt-3 text-sm text-amber-900">
+        <p v-if="isRateLimited" class="mt-3 text-sm text-honey">
             Penyedia akademik sedang membatasi permintaan (rate limit). Validasi tidak dapat diselesaikan saat ini; coba lagi beberapa saat lagi. Tidak ada metadata yang ditebak.
         </p>
-        <p v-else-if="validation.error" class="mt-3 text-sm text-amber-900">{{ validation.error }}</p>
+        <p v-else-if="validation.error" class="mt-3 text-sm text-honey">{{ validation.error }}</p>
 
-        <dl v-if="Object.keys(fields).length" class="mt-4 divide-y divide-gray-100 border-t border-gray-100">
+        <dl v-if="Object.keys(fields).length" class="mt-4 divide-y divide-line border-t border-line">
             <div v-for="(field, key) in fields" :key="key" class="grid gap-1 py-3 text-sm sm:grid-cols-[140px_1fr_auto] sm:items-start">
-                <dt class="font-medium text-gray-500">{{ fieldLabels[key] || key }}</dt>
-                <dd class="text-gray-900">
+                <dt class="font-medium text-ink-soft">{{ fieldLabels[key] || key }}</dt>
+                <dd class="text-ink">
                     <span class="block break-words">{{ displayValue(field.claimed) }}</span>
-                    <span v-if="field.authoritative !== null && field.authoritative !== undefined && String(field.authoritative) !== String(field.claimed)" class="mt-1 block break-words text-xs text-gray-500">
+                    <span v-if="field.authoritative !== null && field.authoritative !== undefined && String(field.authoritative) !== String(field.claimed)" class="mt-1 block break-words text-xs text-ink-soft">
                         Catatan resmi: {{ displayValue(field.authoritative) }}
                     </span>
                 </dd>
                 <dd>
-                    <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="fieldStatusMeta[field.status]?.class || fieldStatusMeta.unverifiable.class">
+                    <span class="rounded-sm px-2 py-0.5 text-xs font-medium" :class="fieldStatusMeta[field.status]?.class || fieldStatusMeta.unverifiable.class">
                         {{ fieldStatusMeta[field.status]?.text || fieldStatusMeta.unverifiable.text }}
                     </span>
                 </dd>
             </div>
         </dl>
 
-        <p class="mt-4 text-xs text-gray-500">
+        <p class="mt-4 text-xs text-ink-soft">
             Diverifikasi terhadap {{ validation.source === 'openalex' ? 'OpenAlex' : validation.source === 'crossref' ? 'Crossref' : 'catatan resmi' }}
             <span v-if="validation.checked_at">· {{ new Date(validation.checked_at).toLocaleString('id-ID') }}</span>
             <span v-if="validation.cached">· hasil dari cache</span>.

@@ -12,31 +12,31 @@ defineProps({
 <template>
     <Head title="Fase 0" />
 
-    <main class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+    <main class="min-h-screen bg-paper text-ink flex items-center justify-center p-6">
         <section class="w-full max-w-2xl">
-            <p class="text-xs uppercase tracking-[0.2em] text-emerald-400">Fase 0 — Fondasi</p>
-            <h1 class="mt-3 text-3xl font-semibold">Riset AI</h1>
-            <p class="mt-2 text-slate-400">
+            <p class="anim-fade text-xs uppercase tracking-[0.2em] text-forest">Fase 0 — Fondasi</p>
+            <h1 class="anim-rise anim-delay-1 mt-3 font-serif text-5xl font-medium">Riset AI</h1>
+            <p class="anim-rise anim-delay-2 mt-2 text-ink-soft">
                 Scaffold Laravel 12 + Vue 3 (Inertia) berjalan. Belum ada modul fungsional —
                 fase 1 menambahkan autentikasi.
             </p>
 
-            <dl class="mt-8 grid grid-cols-2 gap-4 text-sm">
-                <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <dt class="text-slate-400">Laravel</dt>
-                    <dd class="mt-1 font-mono text-emerald-300">{{ laravel }}</dd>
+            <dl class="anim-rise anim-delay-3 mt-8 grid grid-cols-2 gap-4 border-t border-line pt-8 text-sm sm:grid-cols-4">
+                <div class="rounded border border-line bg-surface p-4 transition-colors duration-200 hover:border-line-dark">
+                    <dt class="text-ink-soft">Laravel</dt>
+                    <dd class="mt-1 font-mono text-forest">{{ laravel }}</dd>
                 </div>
-                <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <dt class="text-slate-400">PHP</dt>
-                    <dd class="mt-1 font-mono text-emerald-300">{{ php }}</dd>
+                <div class="rounded border border-line bg-surface p-4 transition-colors duration-200 hover:border-line-dark">
+                    <dt class="text-ink-soft">PHP</dt>
+                    <dd class="mt-1 font-mono text-forest">{{ php }}</dd>
                 </div>
-                <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <dt class="text-slate-400">Queue</dt>
-                    <dd class="mt-1 font-mono text-emerald-300">{{ queue }}</dd>
+                <div class="rounded border border-line bg-surface p-4 transition-colors duration-200 hover:border-line-dark">
+                    <dt class="text-ink-soft">Queue</dt>
+                    <dd class="mt-1 font-mono text-forest">{{ queue }}</dd>
                 </div>
-                <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <dt class="text-slate-400">Redis</dt>
-                    <dd class="mt-1 font-mono text-emerald-300">{{ redis }}</dd>
+                <div class="rounded border border-line bg-surface p-4 transition-colors duration-200 hover:border-line-dark">
+                    <dt class="text-ink-soft">Redis</dt>
+                    <dd class="mt-1 font-mono text-forest">{{ redis }}</dd>
                 </div>
             </dl>
         </section>

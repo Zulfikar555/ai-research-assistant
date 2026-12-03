@@ -94,18 +94,18 @@ onUnmounted(() => clearTimeout(timer));
 </script>
 
 <template>
-    <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Full text (open access)</h3>
+    <section class="rounded-sm border border-line bg-surface p-5 sm:p-6 transition-colors duration-200 hover:border-line-dark">
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Full text (open access)</h3>
 
         <div v-if="!record" class="mt-3">
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-ink-soft">
                 Ambil teks lengkap paper ini dari PDF open access yang legal (tautan dari metadata sumber atau Unpaywall).
                 Setelah tersedia, analisis AI bisa memakai full text, bukan hanya abstrak.
             </p>
             <button
                 type="button"
                 :disabled="starting"
-                class="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+                class="mt-3 rounded bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-60"
                 @click="start"
             >
                 {{ starting ? 'Memulai…' : 'Ambil full text' }}
@@ -113,19 +113,19 @@ onUnmounted(() => clearTimeout(timer));
         </div>
 
         <div v-else class="mt-3 space-y-3">
-            <p class="text-sm text-gray-900">
+            <p class="text-sm text-ink">
                 <span class="font-medium">{{ statusLabels[record.status] || record.status }}</span>
-                <span v-if="record.status === 'ready'" class="text-gray-500">
+                <span v-if="record.status === 'ready'" class="text-ink-soft">
                     · {{ Number(record.text_chars || 0).toLocaleString('id-ID') }} karakter
                     <span v-if="record.source"> · sumber: {{ sourceLabels[record.source] || record.source }}</span>
                 </span>
             </p>
 
-            <p v-if="record.status === 'failed' && record.error_message" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+            <p v-if="record.status === 'failed' && record.error_message" class="rounded bg-brick-soft px-3 py-2 text-sm text-brick">
                 {{ record.error_message }}
             </p>
 
-            <p v-if="record.status === 'unavailable'" class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p v-if="record.status === 'unavailable'" class="rounded bg-honey-soft px-3 py-2 text-sm text-honey">
                 {{ record.error_message || 'Paper ini tidak punya PDF open access. Analisis tetap bisa memakai abstrak/metadata.' }}
             </p>
 
@@ -134,7 +134,7 @@ onUnmounted(() => clearTimeout(timer));
                     v-if="['failed', 'unavailable', 'ready'].includes(record.status)"
                     type="button"
                     :disabled="starting"
-                    class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-60"
+                    class="rounded border border-line-dark bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-paper disabled:opacity-60"
                     @click="start"
                 >
                     {{ starting ? 'Memulai…' : record.status === 'ready' ? 'Ambil ulang full text' : 'Coba lagi' }}
@@ -142,9 +142,9 @@ onUnmounted(() => clearTimeout(timer));
             </div>
         </div>
 
-        <p v-if="error" class="mt-3 text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" class="mt-3 text-sm text-brick">{{ error }}</p>
 
-        <p class="mt-4 text-xs text-gray-500">
+        <p class="mt-4 text-xs text-ink-soft">
             PDF hanya diunduh dari lokasi open access yang legal. Aplikasi tidak mengunduh dari sumber berbayar atau bajakan, dan tidak menyimpan salinan PDF — hanya teks hasil ekstraksi.
         </p>
     </section>

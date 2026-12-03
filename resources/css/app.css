@@ -1,3 +1,109 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    body {
+        @apply bg-paper font-sans text-ink antialiased;
+    }
+
+    ::selection {
+        @apply bg-forest-soft text-forest;
+    }
+
+    /* Every link, button and field gets a calm 200ms colour transition by
+       default, so hover/focus states flow instead of snapping. Components
+       that declare their own transition utility keep theirs (utilities
+       layer wins over this base rule). */
+    a,
+    button,
+    input,
+    select,
+    textarea {
+        transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+        transition-duration: 200ms;
+        transition-timing-function: ease-out;
+    }
+}
+
+/* ---- Motion: calm, deliberate entrances (no loops, no bounce) ---- */
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* 550ms rise: inside the 500–700ms auth window and under the 600ms
+   dashboard budget. `both` keeps the pre-animation state during delay. */
+.anim-rise {
+    animation: rise 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-fade {
+    animation: fade-in 500ms ease-out both;
+}
+
+.anim-delay-1 {
+    animation-delay: 80ms;
+}
+
+.anim-delay-2 {
+    animation-delay: 160ms;
+}
+
+.anim-delay-3 {
+    animation-delay: 240ms;
+}
+
+.anim-delay-4 {
+    animation-delay: 320ms;
+}
+
+/* Animated underline for inline text links: a 1px rule that grows
+   left-to-right on hover. (Solid currentColor — not a colour gradient.) */
+.link-underline {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    padding-bottom: 1px;
+    transition: background-size 300ms ease-out;
+}
+
+.link-underline:hover {
+    background-size: 100% 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .anim-rise,
+    .anim-fade {
+        animation: none;
+    }
+
+    .link-underline {
+        transition: none;
+        background-size: 100% 1px;
+    }
+
+    a,
+    button,
+    input,
+    select,
+    textarea {
+        transition-duration: 0.01ms !important;
+    }
+}
