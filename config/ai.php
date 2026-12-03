@@ -2,15 +2,21 @@
 
 return [
     /*
-    | LLM provider (OpenAI-compatible). The local relay at 127.0.0.1:20129
-    | handles authentication (it mints a fresh surrogate per request), so
-    | NO API key is configured here or in .env. Only the base URL and the
-    | model name are env-configurable; the provider can be swapped by
-    | pointing LLM_BASE_URL at another OpenAI-compatible endpoint.
+    | LLM provider (OpenAI-compatible). Locally, the relay at
+    | 127.0.0.1:20129 handles authentication (it mints a fresh surrogate
+    | per request), so NO API key is configured here or in .env. Only the
+    | base URL and the model name are env-configurable; the provider can
+    | be swapped by pointing LLM_BASE_URL at another OpenAI-compatible
+    | endpoint.
+    |
+    | On a public deployment (EthioDeploy) there is no relay: set
+    | LLM_API_KEY and the client sends it as a Bearer token to
+    | LLM_BASE_URL instead. The key is never committed to the repo.
     */
     'llm' => [
         'base_url' => env('LLM_BASE_URL', 'http://127.0.0.1:20129/v1'),
         'model' => env('LLM_MODEL', 'deepseek-v4.1-flash-free'),
+        'api_key' => env('LLM_API_KEY', ''),
         'timeout' => (int) env('LLM_TIMEOUT', 180),
         'max_tokens' => (int) env('LLM_MAX_TOKENS', 4096),
         'temperature' => (float) env('LLM_TEMPERATURE', 0.2),

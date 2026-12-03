@@ -11,9 +11,11 @@ use Illuminate\Support\Facades\Log;
 /**
  * OpenAI-compatible chat-completions client (POST {base_url}/chat/completions).
  *
- * No Authorization header is ever sent: the local relay mints a fresh
- * surrogate credential per request, and any other OpenAI-compatible
- * endpoint is expected to be reached the same way (via the relay).
+ * Authentication: locally the relay mints a fresh surrogate credential
+ * per request, so no Authorization header is sent. On a public
+ * deployment (EthioDeploy) there is no relay: when LLM_API_KEY is
+ * configured, it is sent as a Bearer token instead. The key is never
+ * logged.
  *
  * Failure behaviour:
  *  - 429 → LlmRateLimitedException (Retry-After honoured, never retried here)
@@ -27,16 +29,24 @@ class OpenAiCompatibleLlmClient implements LlmClient
     {
         $baseUrl = rtrim((string) config('ai.llm.base_url', 'http://127.0.0.1:20129/v1'), '/');
         $model = (string) config('ai.llm.model', 'deepseek-v4.1-flash-free');
+        $apiKey = (string) config('ai.llm.api_key', '');
         $timeout = (int) config('ai.llm.timeout', 180);
         $attempts = max(1, (int) config('ai.llm.attempts', 2));
         $lastError = null;
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             try {
-                $response = Http::acceptJson()
+                $request = Http::acceptJson()
                     ->timeout($timeout)
-                    ->connectTimeout(min(10, $timeout))
-                    ->post($baseUrl.'/chat/completions', [
+                    ->connectTimeout(min(10, $timeout));
+
+                // Env-direct mode (public deployment): Bearer token.
+                // Locally the key is empty and the relay authenticates.
+                if ($apiKey !== '') {
+                    $request = $request->withToken($apiKey);
+                }
+
+                $response = $request->post($baseUrl.'/chat/completions', [
                         'model' => $model,
                         'messages' => $messages,
                         'temperature' => (float) config('ai.llm.temperature', 0.2),

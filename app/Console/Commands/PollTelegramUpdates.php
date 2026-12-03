@@ -20,6 +20,14 @@ class PollTelegramUpdates extends Command
 
     public function handle(TelegramService $telegram): int
     {
+        // In webhook mode Telegram pushes updates and getUpdates
+        // returns 409 — polling must not run alongside a webhook.
+        if ((string) config('telegram.mode', 'poll') === 'webhook') {
+            $this->error('Mode webhook aktif — polling dimatikan (webhook Telegram sudah terdaftar, getUpdates akan 409).');
+
+            return self::FAILURE;
+        }
+
         $loop = (bool) $this->option('loop');
         $timeout = max(0, (int) $this->option('timeout'));
 

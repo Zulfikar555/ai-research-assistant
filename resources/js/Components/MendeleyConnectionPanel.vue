@@ -14,12 +14,14 @@ const statusLabels = {
     connected: 'Terhubung',
     disconnected: 'Diputus (lokal)',
     unavailable: 'Tidak tersedia',
+    not_configured: 'Tidak dikonfigurasi',
 };
 
 const statusClasses = {
     connected: 'bg-emerald-50 text-emerald-700',
     disconnected: 'bg-gray-100 text-gray-600',
     unavailable: 'bg-amber-50 text-amber-800',
+    not_configured: 'bg-gray-100 text-gray-600',
 };
 
 async function call(method, url) {
@@ -81,9 +83,13 @@ function disconnect() {
                 Mendeley diputus secara lokal — sinkronisasi berhenti. Kredensial di vault tidak dicabut, jadi kamu bisa menghubungkan lagi tanpa mendaftar ulang.
             </p>
 
+            <p v-if="summary.status === 'not_configured'" class="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700">
+                Mendeley tidak dikonfigurasi di deployment ini — sinkronisasi Mendeley hanya berjalan di lingkungan lokal. Gunakan ekspor RIS/BibTeX dari halaman jurnal tersimpan.
+            </p>
+
             <div class="flex flex-wrap gap-2">
                 <button
-                    v-if="summary.status !== 'connected'"
+                    v-if="summary.status !== 'connected' && summary.status !== 'not_configured'"
                     type="button"
                     :disabled="working"
                     class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"

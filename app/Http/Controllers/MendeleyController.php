@@ -65,6 +65,13 @@ class MendeleyController extends Controller
             ], 200);
         }
 
+        if (! $this->service->isConfigured()) {
+            return response()->json([
+                'status' => 'not_configured',
+                'message' => MendeleyService::NOT_CONFIGURED_MESSAGE,
+            ], 503);
+        }
+
         if (! $this->service->isConnected($request->user())) {
             return response()->json([
                 'status' => 'unavailable',
@@ -111,6 +118,13 @@ class MendeleyController extends Controller
     public function import(Request $request, int $project): JsonResponse
     {
         $owned = $this->ownedProject($request, $project);
+
+        if (! $this->service->isConfigured()) {
+            return response()->json([
+                'status' => 'not_configured',
+                'message' => MendeleyService::NOT_CONFIGURED_MESSAGE,
+            ], 503);
+        }
 
         if (! $this->service->isConnected($request->user())) {
             return response()->json([

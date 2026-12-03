@@ -11,6 +11,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // EthioDeploy (and any TLS-terminating proxy): HTTPS ends at
+        // the platform's proxy, so trust its X-Forwarded-* headers or
+        // route() builds http:// URLs and HTTPS redirects can loop.
+        $middleware->trustProxies(at: '*');
+
         // Telegram cannot send a CSRF token; the webhook authenticates
         // with its own secret header instead (see TelegramWebhookController).
         $middleware->validateCsrfTokens(except: [

@@ -20,6 +20,7 @@ use App\Services\AcademicSearch\SemanticScholarSearchProvider;
 use App\Services\Mendeley\MendeleyClientInterface;
 use App\Services\Mendeley\MendeleyService;
 use App\Services\Mendeley\ProcessMendeleyClient;
+use App\Services\Telegram\HttpTelegramClient;
 use App\Services\Telegram\ProcessTelegramClient;
 use App\Services\Telegram\TelegramClientInterface;
 use App\Services\Telegram\TelegramService;
@@ -80,11 +81,21 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         // Telegram bot (Fase 9): swappable client behind an interface
-        // so tests can fake the helper boundary.
-        $this->app->singleton(TelegramClientInterface::class, fn () => new ProcessTelegramClient(
-            (string) config('telegram.helper_path'),
-            (int) config('telegram.timeout', 30)
-        ));
+        // so tests can fake the helper boundary. Env-direct mode
+        // (TELEGRAM_BOT_TOKEN set, public deployment) calls the API
+        // directly; otherwise the vault helper is used (local VM).
+        $this->app->singleton(TelegramClientInterface::class, function () {
+            $token = (string) config('telegram.bot_token', '');
+
+            if ($token !== '') {
+                return new HttpTelegramClient($token, (int) config('telegram.timeout', 30));
+            }
+
+            return new ProcessTelegramClient(
+                (string) config('telegram.helper_path'),
+                (int) config('telegram.timeout', 30)
+            );
+        });
         $this->app->singleton(TelegramService::class, fn ($app) => new TelegramService(
             $app->make(TelegramClientInterface::class),
             $app->make(LiteratureAnalysisService::class),

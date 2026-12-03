@@ -25,9 +25,24 @@ use Illuminate\Support\Facades\Log;
  */
 class MendeleyService
 {
+    /**
+     * Message used whenever Mendeley is not configured on this
+     * deployment (no helper script — e.g. the hosted environment).
+     * Points at the RIS/BibTeX export fallback, which always works.
+     */
+    public const NOT_CONFIGURED_MESSAGE = 'Mendeley tidak dikonfigurasi di deployment ini — sinkronisasi Mendeley hanya berjalan di lingkungan lokal. Gunakan ekspor RIS/BibTeX dari halaman jurnal tersimpan.';
+
     public function __construct(
         private readonly MendeleyClientInterface $client,
     ) {}
+
+    /** True only when the helper script exists on this deployment. */
+    public function isConfigured(): bool
+    {
+        $path = (string) config('mendeley.helper_path', '');
+
+        return $path !== '' && is_file($path);
+    }
 
     /**
      * Summary for the dashboard/settings UI. A live profile call runs at
@@ -38,6 +53,21 @@ class MendeleyService
      */
     public function statusSummary(User $user, bool $fresh = false): array
     {
+        // Hosted deployment without the helper: report the state
+        // without touching the database or calling anything.
+        if (! $this->isConfigured()) {
+            return [
+                'status' => 'not_configured',
+                'profile_name' => null,
+                'profile_email' => null,
+                'library_count' => 0,
+                'last_error' => self::NOT_CONFIGURED_MESSAGE,
+                'connected_at' => null,
+                'last_sync_at' => null,
+                'checked_at' => now()->toDateTimeString(),
+            ];
+        }
+
         $connection = MendeleyConnection::firstOrCreate(
             ['user_id' => $user->id],
             ['status' => 'disconnected']
@@ -374,6 +404,10 @@ class MendeleyService
 
     private function requireConnected(User $user): void
     {
+        if (! $this->isConfigured()) {
+            throw new MendeleyUnavailableException(self::NOT_CONFIGURED_MESSAGE);
+        }
+
         if (! $this->isConnected($user)) {
             throw new MendeleyUnavailableException(
                 'Mendeley tidak terhubung. Hubungkan Mendeley di dashboard terlebih dahulu.'

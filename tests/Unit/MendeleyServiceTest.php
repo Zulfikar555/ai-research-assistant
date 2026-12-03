@@ -360,4 +360,51 @@ class MendeleyServiceTest extends TestCase
         $this->assertSame(1, $fake->callsTo('profile'));
         $this->assertTrue($service->isConnected($ctx['user']));
     }
+
+    // ---- Not configured (hosted deployment without the helper) ----
+
+    public function test_is_configured_false_when_helper_path_is_missing(): void
+    {
+        config()->set('mendeley.helper_path', '/definitely/not/here.py');
+
+        $this->assertFalse($this->service(new FakeMendeleyClient())->isConfigured());
+    }
+
+    public function test_status_summary_reports_not_configured_without_touching_database(): void
+    {
+        $ctx = $this->workspaceWithPaper();
+        config()->set('mendeley.helper_path', '/definitely/not/here.py');
+        $fake = new FakeMendeleyClient();
+
+        $summary = $this->service($fake)->statusSummary($ctx['user']);
+
+        $this->assertSame('not_configured', $summary['status']);
+        $this->assertStringContainsString('tidak dikonfigurasi', $summary['last_error'] ?? '');
+        $this->assertSame(0, $fake->callsTo('profile'));
+        $this->assertDatabaseCount('mendeley_connections', 0);
+    }
+
+    public function test_save_paper_throws_not_configured_when_helper_missing(): void
+    {
+        $ctx = $this->workspaceWithPaper();
+        $this->connect($ctx['user']);
+        config()->set('mendeley.helper_path', '');
+
+        $this->expectException(MendeleyUnavailableException::class);
+        $this->expectExceptionMessage('tidak dikonfigurasi');
+
+        $this->service(new FakeMendeleyClient())->savePaper($ctx['saved']);
+    }
+
+    public function test_import_documents_throws_not_configured_when_helper_missing(): void
+    {
+        $ctx = $this->workspaceWithPaper();
+        $this->connect($ctx['user']);
+        config()->set('mendeley.helper_path', '/definitely/not/here.py');
+
+        $this->expectException(MendeleyUnavailableException::class);
+        $this->expectExceptionMessage('tidak dikonfigurasi');
+
+        $this->service(new FakeMendeleyClient())->importDocuments($ctx['project']);
+    }
 }

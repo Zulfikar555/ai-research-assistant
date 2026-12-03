@@ -127,4 +127,38 @@ class OpenAiCompatibleLlmClientTest extends TestCase
 
         $this->client()->chat($this->messages());
     }
+
+    public function test_bearer_header_is_sent_when_api_key_is_configured(): void
+    {
+        Http::fake([
+            '127.0.0.1:20129/*' => Http::response([
+                'choices' => [['message' => ['role' => 'assistant', 'content' => 'OK']]],
+            ], 200),
+        ]);
+
+        config()->set('ai.llm.api_key', 'test-key-abc');
+
+        $this->client()->chat($this->messages());
+
+        Http::assertSent(function (Request $request) {
+            return $request->hasHeader('Authorization', 'Bearer test-key-abc');
+        });
+    }
+
+    public function test_no_authorization_header_when_api_key_is_empty(): void
+    {
+        Http::fake([
+            '127.0.0.1:20129/*' => Http::response([
+                'choices' => [['message' => ['role' => 'assistant', 'content' => 'OK']]],
+            ], 200),
+        ]);
+
+        config()->set('ai.llm.api_key', '');
+
+        $this->client()->chat($this->messages());
+
+        Http::assertSent(function (Request $request) {
+            return ! $request->hasHeader('Authorization');
+        });
+    }
 }

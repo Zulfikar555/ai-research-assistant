@@ -2,12 +2,18 @@
 
 return [
     /*
-    | Telegram bot integration (Fase 9). The bot token lives in Muse's
-    | secure vault as custom.telegram-bot — the Laravel app NEVER holds
-    | the token. The app talks to Telegram by running the verified helper
-    | below (Symfony Process), which mints an hsurr: surrogate per call;
-    | the runtime swaps in the real bot token on egress to
-    | api.telegram.org. No secret is configured here or in .env.
+    | Telegram bot integration (Fase 9). Locally, the bot token lives in
+    | Muse's secure vault as custom.telegram-bot — the Laravel app NEVER
+    | holds the token. The app talks to Telegram by running the verified
+    | helper below (Symfony Process), which mints an hsurr: surrogate per
+    | call; the runtime swaps in the real bot token on egress to
+    | api.telegram.org.
+    |
+    | On a public deployment (EthioDeploy) there is no vault or helper:
+    | set TELEGRAM_BOT_TOKEN and HttpTelegramClient calls api.telegram.org
+    | directly (env-direct mode). The token is never committed to the repo.
+    | Set TELEGRAM_MODE=webhook there so Telegram pushes updates to
+    | /telegram/webhook; locally it stays 'poll' (see below).
     |
     | Polling vs webhook: this VM has NO public ports (binding user
     | decision), so a Telegram webhook CANNOT reach it. Fase 9 therefore
@@ -17,6 +23,12 @@ return [
     | TELEGRAM_WEBHOOK_SECRET, and polling stops automatically.
     | See docs/PHASE9-STATE.md.
     */
+    // Bot token for the env-direct mode (public deployment only).
+    // When set, HttpTelegramClient is used; when empty, the helper path.
+    'bot_token' => env('TELEGRAM_BOT_TOKEN', ''),
+    // 'poll' (long polling via telegram:poll) or 'webhook' (Telegram
+    // pushes updates to /telegram/webhook; requires a public APP_URL).
+    'mode' => env('TELEGRAM_MODE', 'poll'),
     // Absolute path to the verified Telegram helper (CONNECTOR.md).
     'helper_path' => env(
         'TELEGRAM_HELPER_PATH',
