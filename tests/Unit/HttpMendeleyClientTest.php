@@ -52,7 +52,7 @@ class HttpMendeleyClientTest extends TestCase
         Http::assertSent(function ($request) {
             return str_contains($request->url(), '/profiles/me')
                 && ($request->header('Authorization')[0] ?? '') === 'Bearer token-1'
-                && ! str_contains($request->header('Accept')[0] ?? '', 'vnd.mendeley-document');
+                && ($request->header('Accept')[0] ?? '') === '*/*';
         });
     }
 
@@ -108,6 +108,33 @@ class HttpMendeleyClientTest extends TestCase
                 && $data['year'] === 2024
                 && $data['authors'][0] === ['first_name' => 'Siti', 'last_name' => 'Aminah'];
         });
+    }
+
+    /**
+     * Regression: Mendeley answers 406 to `Accept: application/json`
+     * on /profiles/me and /documents (verified live 2026-12-03), so
+     * every read/delete call must send a wildcard Accept instead.
+     */
+    public function test_read_and_delete_requests_send_wildcard_accept(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake([
+            'api.mendeley.com/*' => Http::response(['id' => 'doc-1', 'display_name' => 'Test User'], 200),
+        ]);
+
+        $client = $this->client($connection);
+
+        $this->assertTrue($client->profile()->ok);
+        $this->assertTrue($client->listDocuments(5)->ok);
+        $this->assertTrue($client->getDocument('doc-1')->ok);
+        $this->assertTrue($client->deleteDocument('doc-1')->ok);
+
+        Http::assertSentCount(4);
+
+        foreach (Http::recorded() as [$request]) {
+            $this->assertSame('*/*', $request->header('Accept')[0] ?? null);
+        }
     }
 
     public function test_delete_document_treats_empty_204_as_success(): void

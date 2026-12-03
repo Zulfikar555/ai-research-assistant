@@ -20,7 +20,14 @@ use Illuminate\Support\Facades\Log;
  *   Accept; plain application/json is treated as a PDF upload and
  *   answered 400 "'Content-Disposition' header is required".
  * - The vendor Accept is per-resource: sent to /profiles/me it is
- *   answered 406, so profile/list/get use plain application/json.
+ *   answered 406. Worse, Mendeley also answers 406 to a plain
+ *   `Accept: application/json` on /profiles/me AND /documents
+ *   (verified live 2026-12-03 against api.mendeley.com): profile /
+ *   list / get / delete therefore send a wildcard Accept header, and
+ *   only POST /documents sends the vendor media type as both
+ *   Content-Type and Accept. The earlier claim that profile/list/get
+ *   use plain application/json was wrong and caused a live 406 on the
+ *   dashboard status check.
  * - DELETE answers 204 with an empty body: that is success.
  * Never log a token.
  */
@@ -164,7 +171,7 @@ class HttpMendeleyClient implements MendeleyClientInterface
         $headers = [
             'Authorization' => 'Bearer '.$token,
             'User-Agent' => (string) config('mendeley.user_agent'),
-            'Accept' => $mediaType ?? 'application/json',
+            'Accept' => $mediaType ?? '*/*',
         ];
 
         try {

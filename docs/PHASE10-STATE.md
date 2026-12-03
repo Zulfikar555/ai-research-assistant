@@ -193,6 +193,34 @@ jalur refresh proaktif, bukan jalur 401 → retry; setelah perbaikan tes itu
 benar-benar menguji jalur 401 → refresh → retry (2 panggilan profil + 1
 panggilan token, diverifikasi lewat `Http::recorded()`).
 
+## Hotfix pasca-deploy (2026-12-03, setelah verifikasi Fase 10)
+
+**Gejala live:** user klik "Hubungkan Mendeley" di situs live → banner
+"Mendeley terhubung" muncul (OAuth + simpan token berhasil), tapi panel
+Mendeley menunjukkan "Tidak tersedia — Mendeley mengembalikan status 406."
+
+**Penyebab:** `HttpMendeleyClient::send()` mengirim `Accept: application/json`
+untuk semua panggilan GET/DELETE. Mendeley menjawab 406 untuk header itu di
+`/profiles/me` DAN `/documents` (dibuktikan langsung ke api.mendeley.com
+dengan token vault: tanpa header Accept → 200, `Accept: */*` → 200,
+`Accept: application/json` → 406, vendor Accept ke `/profiles/me` → 406).
+Klaim di docblock client bahwa "profile/list/get use plain application/json"
+salah — helper vault Fase 8 bekerja karena tidak mengirim header Accept sama
+sekali untuk panggilan-panggilan itu.
+
+**Perbaikan:** default `Accept` di `send()` diubah dari `application/json`
+menjadi wildcard (terbukti 200 di kedua endpoint); POST `/documents` tetap
+mengirim vendor media type sebagai Content-Type + Accept. Tes regresi baru
+`test_read_and_delete_requests_send_wildcard_accept` + asersi Accept di
+`test_profile_returns_parsed_profile`. Suite penuh: 319 tes lolos
+(sebelumnya 318).
+
+**Dampak di live:** baris koneksi user sempat berstatus `unavailable`
+(ditandai oleh `refreshFromLive` yang gagal). Setelah deploy hotfix ini,
+status check berikutnya (cache 10 menit) akan berhasil dan mengembalikan
+baris ke `connected` + mengisi nama profil dan jumlah library; auto-sync
+ikut aktif kembali.
+
 ## Environment
 
 | Variabel | Nilai / catatan |
@@ -229,9 +257,11 @@ diuji adalah alur lengkap dengan HTTP yang di-mock.
 ## Batasan dan hal yang belum diverifikasi
 
 - Alur OAuth live end-to-end (klik connect → authorize di Mendeley →
-  callback di situs live) belum diuji — butuh app Mendeley kedua yang
-  didaftarkan user + env di EthioDeploy. Semua langkahnya diuji dengan
-  HTTP mock.
+  callback di situs live) SUDAH diuji user 2026-12-03 13:00 WIB: token
+  tersimpan + banner "Mendeley terhubung". Status check dashboard sempat
+  gagal 406 karena bug header Accept — diperbaiki hotfix 2026-12-03;
+  verifikasi ulang panel (harus tampil "Terhubung" + nama profil) setelah
+  deploy hotfix.
 - Download PDF live (provider/Unpaywall sungguhan) belum diuji dari
   browser — yang diuji adalah rutenya dengan PDF yang di-mock; logika
   resolve/download sama dengan yang dipakai AI analysis (Fase 7, sudah
