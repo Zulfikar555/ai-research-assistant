@@ -20,4 +20,14 @@ interface MendeleyClientInterface
     public function addDocument(array $payload): MendeleyResult;
 
     public function deleteDocument(string $id): MendeleyResult;
+
+    /** @return MendeleyResult with data = list of raw Mendeley files for the document */
+    public function listFiles(string $documentId): MendeleyResult;
+
+    /**
+     * Upload raw PDF bytes as a file attached to the document.
+     *
+     * @return MendeleyResult with data = the created Mendeley file object
+     */
+    public function uploadFile(string $documentId, string $path, string $filename): MendeleyResult;
 }

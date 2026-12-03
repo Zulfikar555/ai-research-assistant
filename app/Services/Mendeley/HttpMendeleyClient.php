@@ -139,6 +139,131 @@ class HttpMendeleyClient implements MendeleyClientInterface
         return $this->request('DELETE', '/documents/'.rawurlencode($id));
     }
 
+    public function listFiles(string $documentId): MendeleyResult
+    {
+        $result = $this->request('GET', '/files?'.http_build_query([
+            'document_id' => $documentId,
+        ]));
+
+        if (! $result->ok) {
+            return $result;
+        }
+
+        return MendeleyResult::success($result->status, is_array($result->data) ? $result->data : []);
+    }
+
+    /**
+     * Upload a local PDF as a file attached to a Mendeley document
+     * (POST /files, raw binary body — NOT multipart, NOT JSON).
+     *
+     * Verified live 2026-12-03 (Step 0 probe): 201 + file object with
+     * a wildcard Accept header (never the vendor document media type),
+     * `Content-Type: application/pdf`, a `Link` header pointing at
+     * the parent document, and `Content-Disposition: attachment`.
+     * A 400 here means "a file is already attached" (official
+     * re-upload rule) — the caller must adopt via listFiles, not
+     * treat it as a failure. The returned `filehash` is stored as
+     * returned: the probe proved it is deterministic per content but
+     * is NOT the SHA1 of the stored bytes (a byte-identical
+     * download-back hashes differently), so it must never be used
+     * as an integrity gate — the size check is the signal.
+     */
+    public function uploadFile(string $documentId, string $path, string $filename): MendeleyResult
+    {
+        $result = $this->requestBinary('POST', '/files', $path, [
+            'Link' => '<'.self::BASE_URL.'/documents/'.rawurlencode($documentId).'>; rel="document"',
+            'Content-Disposition' => 'attachment; filename="'.$this->sanitizeFilename($filename).'"',
+        ]);
+
+        if (! $result->ok) {
+            return $result;
+        }
+
+        return MendeleyResult::success($result->status, $result->data);
+    }
+
+    /**
+     * Defensive filename guard for Content-Disposition: no directory
+     * parts, no quotes or line breaks (header injection), ASCII-safe
+     * fallback when nothing usable remains.
+     */
+    private function sanitizeFilename(string $filename): string
+    {
+        $clean = (string) preg_replace('/[\r\n"\/\\\\]/', '', basename($filename));
+        $clean = trim($clean, " \t.");
+
+        if ($clean === '') {
+            return 'paper.pdf';
+        }
+
+        $max = max(10, (int) config('mendeley.pdf_upload.filename_max_length', 100));
+
+        return mb_substr($clean, 0, $max);
+    }
+
+    /**
+     * One binary API call with the same automatic token refresh as
+     * request(): proactively when expired, once more after a 401.
+     */
+    private function requestBinary(string $method, string $path, string $filePath, array $extraHeaders): MendeleyResult
+    {
+        $this->ensureFreshToken();
+
+        $result = $this->sendBinary($method, $path, $filePath, $extraHeaders);
+
+        if ($result->unauthorized && $this->connection->refresh_token !== null) {
+            if ($this->refreshTokens()) {
+                return $this->sendBinary($method, $path, $filePath, $extraHeaders);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Send a raw-binary body (PDF bytes, ≤ 20 MB by construction —
+     * the download cap). Same headers and failure mapping as send(),
+     * plus the file-upload headers the caller passes in.
+     */
+    private function sendBinary(string $method, string $path, string $filePath, array $extraHeaders): MendeleyResult
+    {
+        $token = (string) $this->connection->access_token;
+
+        if ($token === '') {
+            return MendeleyResult::failure(null, 'Token Mendeley tidak tersedia. Hubungkan ulang Mendeley.', unauthorized: true);
+        }
+
+        $contents = @file_get_contents($filePath);
+
+        if ($contents === false) {
+            return MendeleyResult::failure(null, 'File PDF tidak dapat dibaca dari server.');
+        }
+
+        $headers = array_merge([
+            'Authorization' => 'Bearer '.$token,
+            'User-Agent' => (string) config('mendeley.user_agent'),
+            'Accept' => '*/*',
+            'Content-Length' => (string) strlen($contents),
+        ], $extraHeaders);
+
+        try {
+            $response = Http::timeout($this->timeout)
+                ->withHeaders($headers)
+                ->withBody($contents, 'application/pdf')
+                ->send($method, self::BASE_URL.$path);
+        } catch (\Throwable $exception) {
+            Log::warning('mendeley.http.failed', [
+                'method' => $method,
+                'path' => $path,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return MendeleyResult::failure(null, 'Mendeley tidak dapat dihubungi: '.$exception->getMessage());
+        }
+
+        return $this->mapResponse($response);
+    }
+
     /**
      * One API call with automatic token refresh: proactively when the
      * stored token is expired, and once more after a 401. A failed
@@ -191,6 +316,16 @@ class HttpMendeleyClient implements MendeleyClientInterface
             return MendeleyResult::failure(null, 'Mendeley tidak dapat dihubungi: '.$exception->getMessage());
         }
 
+        return $this->mapResponse($response);
+    }
+
+    /**
+     * Map one HTTP response to a result value. A 429 carries the
+     * server's Retry-After header when present so the job can honour
+     * it instead of always falling back to 60 seconds.
+     */
+    private function mapResponse(\Illuminate\Http\Client\Response $response): MendeleyResult
+    {
         $status = $response->status();
 
         if ($status === 204 || trim((string) $response->body()) === '') {
@@ -209,11 +344,17 @@ class HttpMendeleyClient implements MendeleyClientInterface
             ? $decoded['message']
             : null;
 
+        $retryAfter = null;
+        if ($status === 429) {
+            $raw = $response->header('Retry-After');
+            $retryAfter = is_numeric($raw) ? max(1, (int) $raw) : null;
+        }
+
         return match (true) {
             $status === 401 => MendeleyResult::failure($status, 'Akses Mendeley ditolak (sesi berakhir). Hubungkan ulang Mendeley di pengaturan.', unauthorized: true),
             $status === 403 => MendeleyResult::failure($status, 'Mendeley menolak permintaan ini. Periksa izin aplikasi Mendeley.'),
             $status === 404 => MendeleyResult::failure($status, 'Dokumen tidak ditemukan di Mendeley.'),
-            $status === 429 => MendeleyResult::failure($status, 'Batas laju Mendeley tercapai, coba lagi nanti.', rateLimited: true),
+            $status === 429 => MendeleyResult::failure($status, 'Batas laju Mendeley tercapai, coba lagi nanti.', rateLimited: true, retryAfter: $retryAfter),
             default => MendeleyResult::failure($status, $message !== null && $message !== '' ? mb_substr($message, 0, 300) : "Mendeley mengembalikan status {$status}."),
         };
     }

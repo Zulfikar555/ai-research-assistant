@@ -19,6 +19,9 @@ class SavedPaper extends Model
         'paper_id',
         'notes',
         'mendeley_document_id',
+        'pdf_status',
+        'mendeley_file_id',
+        'pdf_filehash',
     ];
 
     public function project(): BelongsTo

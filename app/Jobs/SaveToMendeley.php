@@ -44,9 +44,13 @@ class SaveToMendeley implements ShouldQueue
         }
 
         // Duplicate dispatch racing the first one: the paper is already
-        // saved, so just close the pending log as done.
+        // saved, so just close the pending log as done — and still
+        // chain the PDF upload (the first run may have been dispatched
+        // before the upload feature existed, or failed to dispatch).
         if ($saved->mendeley_document_id !== null) {
             $service->markExportDone($saved);
+
+            UploadPdfToMendeley::dispatch($saved->id);
 
             return;
         }
@@ -73,6 +77,14 @@ class SaveToMendeley implements ShouldQueue
                 'saved_paper_id' => $this->savedPaperId,
                 'message' => $exception->getMessage(),
             ]);
+        }
+
+        // The metadata is saved: hand the row to the PDF upload job.
+        // A missing/failed PDF must never fail the metadata save, so
+        // the upload runs as its own job — if the metadata failed
+        // (no document id), nothing is dispatched.
+        if ($saved->fresh()->mendeley_document_id !== null) {
+            UploadPdfToMendeley::dispatch($saved->id);
         }
     }
 

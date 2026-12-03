@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ImportFromMendeley;
 use App\Jobs\SaveToMendeley;
+use App\Jobs\UploadPdfToMendeley;
 use App\Models\MendeleySyncLog;
 use App\Models\ResearchProject;
 use App\Services\Mendeley\MendeleyRateLimitedException;
@@ -80,10 +81,21 @@ class MendeleyController extends Controller
         $saved = $owned->savedPapers()->findOrFail($savedPaper);
 
         if ($saved->mendeley_document_id !== null) {
+            // Retry path (Fase 11): the metadata is already saved, but
+            // the PDF upload failed — re-dispatch the upload job ONLY
+            // from 'failed'. Any other pdf_status means the upload is
+            // done, in flight, or not attempted on this path, and the
+            // job itself also guards against duplicates.
+            if ($saved->pdf_status === 'failed') {
+                UploadPdfToMendeley::dispatch($saved->id);
+            }
+
             return response()->json([
                 'status' => 'saved',
                 'already_saved' => true,
                 'mendeley_document_id' => $saved->mendeley_document_id,
+                'pdf_status' => $saved->pdf_status,
+                'mendeley_file_id' => $saved->mendeley_file_id,
             ], 200);
         }
 
@@ -117,6 +129,8 @@ class MendeleyController extends Controller
             return response()->json([
                 'status' => 'saved',
                 'mendeley_document_id' => $saved->mendeley_document_id,
+                'pdf_status' => $saved->pdf_status,
+                'mendeley_file_id' => $saved->mendeley_file_id,
             ]);
         }
 

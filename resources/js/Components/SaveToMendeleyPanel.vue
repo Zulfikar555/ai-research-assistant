@@ -1,5 +1,5 @@
 <script setup>
-import { onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 
 const props = defineProps({
     projectId: { type: Number, required: true },
@@ -10,6 +10,10 @@ const props = defineProps({
 const documentId = ref(props.mendeley.document_id ?? null);
 const connected = ref(props.mendeley.connected ?? false);
 const status = ref(documentId.value ? 'saved' : 'none');
+// PDF upload state (Fase 11): null = metadata only (upload not
+// attempted on this path), pending | uploaded | unavailable | failed.
+const pdfStatus = ref(props.mendeley.pdf_status ?? null);
+const fileId = ref(props.mendeley.mendeley_file_id ?? null);
 const error = ref('');
 const starting = ref(false);
 let timer = null;
@@ -18,6 +22,14 @@ const statusLabels = {
     queued: 'Menyimpan ke Mendeley…',
     saved: 'Tersimpan di Mendeley',
     failed: 'Gagal menyimpan ke Mendeley',
+};
+
+const pdfLabels = {
+    pending: 'PDF sedang diunggah ke Mendeley…',
+    uploaded: 'PDF terlampir di Mendeley.',
+    unavailable: 'Tidak ada PDF open access untuk paper ini — metadata tetap tersimpan.',
+    failed: 'PDF gagal diunggah ke Mendeley.',
+    metadata: 'Metadata tersimpan. PDF tidak diunggah otomatis dari jalur ini.',
 };
 
 function statusUrl() {
@@ -35,6 +47,12 @@ async function poll() {
         if (response.data.status === 'saved') {
             status.value = 'saved';
             documentId.value = response.data.mendeley_document_id;
+            pdfStatus.value = response.data.pdf_status ?? null;
+            fileId.value = response.data.mendeley_file_id ?? null;
+            // Keep watching while the PDF upload is in flight.
+            if (pdfStatus.value === 'pending') {
+                schedulePoll();
+            }
             return;
         }
         if (response.data.status === 'failed') {
@@ -57,6 +75,10 @@ function schedulePoll() {
 }
 
 async function start() {
+    // A "Coba lagi" click while the metadata is saved and the PDF
+    // failed is a PDF-only retry — the controller re-dispatches the
+    // upload job and nothing else.
+    const pdfRetry = status.value === 'saved' && pdfStatus.value === 'failed';
     starting.value = true;
     error.value = '';
     try {
@@ -71,6 +93,15 @@ async function start() {
         if (response.data.status === 'saved') {
             status.value = 'saved';
             documentId.value = response.data.mendeley_document_id;
+            pdfStatus.value = response.data.pdf_status ?? null;
+            fileId.value = response.data.mendeley_file_id ?? null;
+            if (pdfRetry) {
+                // The job has just been re-dispatched; watch it live.
+                pdfStatus.value = 'pending';
+                schedulePoll();
+            } else if (pdfStatus.value === 'pending') {
+                schedulePoll();
+            }
         } else {
             status.value = 'queued';
             schedulePoll();
@@ -88,6 +119,13 @@ async function start() {
         starting.value = false;
     }
 }
+
+onMounted(() => {
+    // Page reloaded while the PDF upload was in flight: resume watching.
+    if (status.value === 'saved' && pdfStatus.value === 'pending') {
+        schedulePoll();
+    }
+});
 
 onUnmounted(() => clearTimeout(timer));
 </script>
@@ -108,6 +146,22 @@ onUnmounted(() => clearTimeout(timer));
                 <span class="font-medium">{{ statusLabels.saved }}</span>
                 <span v-if="documentId" class="block break-all text-xs text-ink-soft">ID Mendeley: {{ documentId }}</span>
             </p>
+
+            <p v-if="pdfStatus === 'pending'" class="mt-2 text-sm font-medium text-ink">{{ pdfLabels.pending }}</p>
+            <p v-else-if="pdfStatus === 'uploaded'" class="mt-2 text-sm text-ink">{{ pdfLabels.uploaded }}</p>
+            <p v-else-if="pdfStatus === 'unavailable'" class="mt-2 text-sm text-ink-soft">{{ pdfLabels.unavailable }}</p>
+            <div v-else-if="pdfStatus === 'failed'" class="mt-2 space-y-2">
+                <p class="text-sm text-brick">{{ pdfLabels.failed }}</p>
+                <button
+                    type="button"
+                    :disabled="starting"
+                    class="rounded bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep disabled:opacity-60"
+                    @click="start"
+                >
+                    {{ starting ? 'Memproses…' : 'Coba lagi unggah PDF' }}
+                </button>
+            </div>
+            <p v-else class="mt-2 text-sm text-ink-soft">{{ pdfLabels.metadata }}</p>
         </div>
 
         <div v-else class="mt-3 space-y-3">

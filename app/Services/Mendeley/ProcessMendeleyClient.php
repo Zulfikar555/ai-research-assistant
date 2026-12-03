@@ -79,6 +79,22 @@ class ProcessMendeleyClient implements MendeleyClientInterface
         return $this->run(['delete-document', '--id', $id]);
     }
 
+    /**
+     * File upload is not supported on the vault path in v1 (the helper
+     * has no file subcommands; production is OAuth). The service
+     * never calls this — it skips the PDF step for non-HTTP clients —
+     * so this only exists to satisfy the interface.
+     */
+    public function listFiles(string $documentId): MendeleyResult
+    {
+        return MendeleyResult::failure(null, 'Upload PDF tidak didukung pada jalur vault lokal.');
+    }
+
+    public function uploadFile(string $documentId, string $path, string $filename): MendeleyResult
+    {
+        return MendeleyResult::failure(null, 'Upload PDF tidak didukung pada jalur vault lokal.');
+    }
+
     /** @param  list<string>  $args */
     private function run(array $args): MendeleyResult
     {

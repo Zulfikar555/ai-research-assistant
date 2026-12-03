@@ -88,7 +88,8 @@ class AppServiceProvider extends ServiceProvider
         ));
         $this->app->singleton(MendeleyService::class, fn ($app) => new MendeleyService(
             $app->make(MendeleyClientInterface::class),
-            $app->make(MendeleyClientFactory::class)
+            $app->make(MendeleyClientFactory::class),
+            $app->make(FullTextService::class)
         ));
 
         // Telegram bot (Fase 9): swappable client behind an interface

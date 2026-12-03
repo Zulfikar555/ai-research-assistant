@@ -4,18 +4,22 @@ namespace Tests\Feature;
 
 use App\Jobs\ImportFromMendeley;
 use App\Jobs\SaveToMendeley;
+use App\Jobs\UploadPdfToMendeley;
 use App\Models\MendeleyConnection;
 use App\Models\MendeleySyncLog;
 use App\Models\Paper;
 use App\Models\ResearchProject;
 use App\Models\SavedPaper;
 use App\Models\User;
+use App\Services\AiAnalysis\FullTextService;
 use App\Services\Mendeley\MendeleyClientInterface;
 use App\Services\Mendeley\MendeleyResult;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeMendeleyClient;
+use Tests\Support\StubFullTextService;
 use Tests\TestCase;
 
 class MendeleyTest extends TestCase
@@ -226,6 +230,157 @@ class MendeleyTest extends TestCase
             ->getJson($this->saveStatusUrl($ctx))
             ->assertOk()
             ->assertJson(['status' => 'running']);
+    }
+
+    public function test_save_runs_pdf_upload_chain_without_breaking_metadata_save(): void
+    {
+        $ctx = $this->workspaceWithPaper();
+        $this->connect($ctx['user']);
+        $this->bindFake(new FakeMendeleyClient());
+
+        // Sync driver runs both jobs inline: the metadata save lands,
+        // the upload job runs and skips (vault path is metadata-only),
+        // and nothing breaks or leaves a stuck status behind.
+        $this->actingAs($ctx['user'])
+            ->postJson($this->saveUrl($ctx))
+            ->assertAccepted()
+            ->assertJson(['status' => 'queued']);
+
+        $this->assertSame('mendeley-doc-1', $ctx['saved']->fresh()->mendeley_document_id);
+        $this->assertNull($ctx['saved']->fresh()->pdf_status);
+        $this->assertSame(0, MendeleySyncLog::where('direction', 'pdf_upload')->count());
+
+        $this->actingAs($ctx['user'])
+            ->getJson($this->saveStatusUrl($ctx))
+            ->assertOk()
+            ->assertJson(['status' => 'saved']);
+    }
+
+    public function test_save_uploads_open_access_pdf_end_to_end_for_oauth_user(): void
+    {
+        $ctx = $this->workspaceWithPaper(['open_access' => true, 'pdf_url' => 'https://example.org/paper.pdf']);
+        MendeleyConnection::factory()->for($ctx['user'])->create([
+            'source' => 'oauth',
+            'status' => 'connected',
+            'access_token' => 'token-1',
+            'refresh_token' => 'refresh-1',
+            'token_expires_at' => now()->addHour(),
+        ]);
+        $stub = new StubFullTextService();
+        $this->app->instance(FullTextService::class, $stub);
+
+        Http::fake(function ($request) {
+            $url = $request->url();
+
+            if ($request->method() === 'POST' && str_contains($url, '/documents')) {
+                return Http::response(['id' => 'mendeley-doc-1'], 201);
+            }
+
+            if ($request->method() === 'GET' && str_contains($url, '/files')) {
+                return Http::response([], 200);
+            }
+
+            if ($request->method() === 'POST' && str_contains($url, '/files')) {
+                return Http::response(['id' => 'file-1', 'document_id' => 'mendeley-doc-1', 'size' => 19, 'filehash' => 'abc123'], 201);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $this->actingAs($ctx['user'])
+            ->postJson($this->saveUrl($ctx))
+            ->assertAccepted();
+
+        $saved = $ctx['saved']->fresh();
+        $this->assertSame('mendeley-doc-1', $saved->mendeley_document_id);
+        $this->assertSame('uploaded', $saved->pdf_status);
+        $this->assertSame('file-1', $saved->mendeley_file_id);
+        $this->assertSame('abc123', $saved->pdf_filehash);
+        $this->assertNotNull($stub->lastDownloadPath);
+        $this->assertFileDoesNotExist($stub->lastDownloadPath);
+
+        $log = MendeleySyncLog::where('direction', 'pdf_upload')->firstOrFail();
+        $this->assertSame('done', $log->status);
+        $this->assertStringContainsString('file-1', (string) $log->message);
+    }
+
+    public function test_save_status_includes_pdf_status_and_file_id(): void
+    {
+        $ctx = $this->workspaceWithPaper();
+        $this->connect($ctx['user']);
+        $ctx['saved']->update([
+            'mendeley_document_id' => 'mendeley-doc-1',
+            'mendeley_file_id' => 'file-1',
+            'pdf_filehash' => 'abc123',
+            'pdf_status' => 'uploaded',
+        ]);
+
+        $this->actingAs($ctx['user'])
+            ->getJson($this->saveStatusUrl($ctx))
+            ->assertOk()
+            ->assertJson([
+                'status' => 'saved',
+                'mendeley_document_id' => 'mendeley-doc-1',
+                'pdf_status' => 'uploaded',
+                'mendeley_file_id' => 'file-1',
+            ]);
+    }
+
+    public function test_save_retries_pdf_upload_only_from_failed_status(): void
+    {
+        $ctx = $this->workspaceWithPaper();
+        $this->connect($ctx['user']);
+        $ctx['saved']->update(['mendeley_document_id' => 'mendeley-doc-1', 'pdf_status' => 'failed']);
+        $this->bindFake(new FakeMendeleyClient());
+
+        Queue::fake();
+
+        $this->actingAs($ctx['user'])
+            ->postJson($this->saveUrl($ctx))
+            ->assertOk()
+            ->assertJson([
+                'status' => 'saved',
+                'already_saved' => true,
+                'pdf_status' => 'failed',
+            ]);
+
+        Queue::assertPushed(UploadPdfToMendeley::class, fn ($job) => $job->savedPaperId === $ctx['saved']->id);
+        Queue::assertNotPushed(SaveToMendeley::class);
+    }
+
+    /**
+     * @dataProvider pdfStatusWithoutRetryProvider
+     */
+    public function test_save_does_not_redispatch_pdf_upload_from_other_statuses(?string $pdfStatus): void
+    {
+        $ctx = $this->workspaceWithPaper();
+        $this->connect($ctx['user']);
+        $ctx['saved']->update([
+            'mendeley_document_id' => 'mendeley-doc-1',
+            'mendeley_file_id' => $pdfStatus === 'uploaded' ? 'file-1' : null,
+            'pdf_status' => $pdfStatus,
+        ]);
+        $this->bindFake(new FakeMendeleyClient());
+
+        Queue::fake();
+
+        $this->actingAs($ctx['user'])
+            ->postJson($this->saveUrl($ctx))
+            ->assertOk()
+            ->assertJson(['status' => 'saved', 'already_saved' => true]);
+
+        Queue::assertNotPushed(UploadPdfToMendeley::class);
+    }
+
+    /** @return array<string, array{0: string|null}> */
+    public static function pdfStatusWithoutRetryProvider(): array
+    {
+        return [
+            'uploaded' => ['uploaded'],
+            'pending' => ['pending'],
+            'unavailable' => ['unavailable'],
+            'metadata only (null)' => [null],
+        ];
     }
 
     public function test_save_returns_already_saved_without_dispatching(): void

@@ -148,6 +148,8 @@ class SavedPaperController extends Controller
             'mendeley' => [
                 'document_id' => $saved->mendeley_document_id,
                 'connected' => $this->mendeley->isConnected($request->user()),
+                'pdf_status' => $saved->pdf_status,
+                'mendeley_file_id' => $saved->mendeley_file_id,
             ],
         ]);
     }

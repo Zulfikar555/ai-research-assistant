@@ -8,8 +8,11 @@ use App\Models\Paper;
 use App\Models\ResearchProject;
 use App\Models\SavedPaper;
 use App\Models\User;
+use App\Services\AiAnalysis\FullTextService;
+use App\Services\AcademicSearch\Exceptions\ProviderRateLimitedException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Mendeley business logic (Fase 8).
@@ -36,6 +39,7 @@ class MendeleyService
     public function __construct(
         private readonly MendeleyClientInterface $client,
         private readonly ?MendeleyClientFactory $factory = null,
+        private readonly ?FullTextService $fullText = null,
     ) {}
 
     /**
@@ -286,6 +290,311 @@ class MendeleyService
             importedCount: 1,
             message: "Tersimpan ke Mendeley ({$saved->mendeley_document_id})."
         );
+    }
+
+    /**
+     * Attach the legal OA PDF of an already-saved paper to its
+     * Mendeley entry (Fase 11). The PDF comes ONLY from
+     * FullTextService::download() — provider OA links and Unpaywall
+     * fallbacks, never paywall or piracy sources.
+     *
+     * Never throws for "no PDF" — that is a recorded 'unavailable'
+     * outcome, and the metadata stays exactly as it was. A missing
+     * or failed PDF never fails the metadata save.
+     *
+     * @return array{skipped?: bool, already_uploaded?: bool, uploaded?: bool, unavailable?: bool, failed?: bool, mendeley_file_id?: string|null, message?: string, reason?: string}
+     *
+     * @throws MendeleyRateLimitedException (job releases + retries)
+     * @throws MendeleyUnavailableException (only for unexpected/transient API failures)
+     * @throws ProviderRateLimitedException (Unpaywall 429 — job releases)
+     */
+    public function uploadPdf(SavedPaper $saved): array
+    {
+        $user = $saved->project->user;
+
+        $this->requireConnected($user);
+
+        if ($saved->mendeley_document_id === null) {
+            return ['skipped' => true];
+        }
+
+        if ($saved->mendeley_file_id !== null || $saved->pdf_status === 'uploaded') {
+            return ['already_uploaded' => true, 'mendeley_file_id' => $saved->mendeley_file_id];
+        }
+
+        if (! (bool) config('mendeley.pdf_upload.enabled', true)) {
+            return ['skipped' => true, 'reason' => 'disabled'];
+        }
+
+        $client = $this->clientFor($user);
+
+        // Vault path: metadata-only, exactly as today. The PDF step
+        // is skipped and pdf_status stays NULL (never 'failed').
+        if (! $client instanceof HttpMendeleyClient) {
+            return ['skipped' => true, 'reason' => 'vault'];
+        }
+
+        // Cross-project reuse: the same paper already has a file
+        // attached elsewhere — copy the id instead of uploading twice.
+        $reused = SavedPaper::where('paper_id', $saved->paper_id)
+            ->whereNotNull('mendeley_file_id')
+            ->first();
+
+        if ($reused !== null) {
+            $saved->update([
+                'mendeley_file_id' => $reused->mendeley_file_id,
+                'pdf_filehash' => $reused->pdf_filehash,
+                'pdf_status' => 'uploaded',
+            ]);
+
+            return ['already_uploaded' => true, 'mendeley_file_id' => $reused->mendeley_file_id];
+        }
+
+        $documentId = $saved->mendeley_document_id;
+
+        // Remote dedupe: adopt a file Mendeley already has for this
+        // document instead of uploading a second copy.
+        $listed = $client->listFiles($documentId);
+
+        if ($listed->rateLimited) {
+            throw new MendeleyRateLimitedException(retryAfter: $listed->retryAfter ?? 60);
+        }
+
+        if (! $listed->ok || ! is_array($listed->data)) {
+            throw new MendeleyUnavailableException($listed->error ?? 'Mendeley tidak dapat dihubungi.');
+        }
+
+        if ($listed->data !== []) {
+            $file = $listed->data[0];
+            $fileId = isset($file['id']) ? (string) $file['id'] : '';
+
+            if ($fileId !== '') {
+                $this->finishPdf(
+                    $saved,
+                    'uploaded',
+                    'PDF sudah terlampir di Mendeley.',
+                    $fileId,
+                    isset($file['filehash']) && is_string($file['filehash']) ? $file['filehash'] : null
+                );
+
+                return ['already_uploaded' => true, 'mendeley_file_id' => $fileId];
+            }
+        }
+
+        $saved->update(['pdf_status' => 'pending']);
+        $this->startSyncLog($user, $saved->project_id, $saved->id, 'pdf_upload');
+
+        // Temp-file pattern copied from FullTextService::fetch(): the
+        // file is deleted in `finally` on EVERY path — a leaked 20 MB
+        // file per failed job would fill the small VM disk.
+        $tmpPath = tempnam(sys_get_temp_dir(), 'oa-pdf-');
+
+        try {
+            $downloaded = $this->fullText()->download($saved->paper, $tmpPath);
+
+            if (isset($downloaded['error'])) {
+                if (! empty($downloaded['unavailable'])) {
+                    $this->finishPdf($saved, 'unavailable', 'Tidak ada PDF open access untuk paper ini.');
+
+                    return ['unavailable' => true];
+                }
+
+                $error = (string) $downloaded['error'];
+
+                if ($this->isPermanentDownloadError($error)) {
+                    $this->finishPdf($saved, 'failed', $error);
+
+                    return ['failed' => true, 'message' => $error];
+                }
+
+                throw new MendeleyUnavailableException($error);
+            }
+
+            $filename = $this->pdfFilename($saved->paper);
+            $result = $client->uploadFile($documentId, $tmpPath, $filename);
+
+            if ($result->rateLimited) {
+                throw new MendeleyRateLimitedException(retryAfter: $result->retryAfter ?? 60);
+            }
+
+            if (! $result->ok) {
+                if ($result->status === 400) {
+                    // Official re-upload rule: a file is already
+                    // attached. Adopt it instead of failing.
+                    $adopted = $this->adoptRemoteFile($saved, $client, $documentId);
+
+                    if ($adopted !== null) {
+                        return ['already_uploaded' => true, 'mendeley_file_id' => $adopted];
+                    }
+
+                    $this->finishPdf($saved, 'failed', 'Mendeley menolak unggahan (400) dan tidak ada file yang terlampir.');
+
+                    return ['failed' => true, 'message' => 'Mendeley menolak unggahan (400) dan tidak ada file yang terlampir.'];
+                }
+
+                // Permanent failures: no retry, honest message.
+                if (in_array($result->status, [403, 404, 413], true)) {
+                    $message = $result->error ?? "Mendeley mengembalikan status {$result->status}.";
+                    $this->finishPdf($saved, 'failed', $message);
+
+                    return ['failed' => true, 'message' => $message];
+                }
+
+                throw new MendeleyUnavailableException($result->error ?? 'Mendeley tidak dapat dihubungi.');
+            }
+
+            $data = is_array($result->data) ? $result->data : [];
+            $fileId = isset($data['id']) ? (string) $data['id'] : '';
+
+            if ($fileId === '') {
+                throw new MendeleyUnavailableException('Mendeley tidak mengembalikan id file.');
+            }
+
+            // Integrity signal is SIZE, not filehash: the Step 0 probe
+            // proved Mendeley's filehash is deterministic per content
+            // but is NOT the SHA1 of the stored bytes (a byte-identical
+            // download-back hashes differently), so a hash mismatch
+            // must never warn or fail — the size equality below is the
+            // check that catches a truncated transfer.
+            $size = isset($data['size']) ? (int) $data['size'] : null;
+            $localSize = is_file($tmpPath) ? filesize($tmpPath) : false;
+
+            if ($size !== null && $localSize !== false && $size !== $localSize) {
+                Log::warning('mendeley.pdf_upload.size_mismatch', [
+                    'saved_paper_id' => $saved->id,
+                    'mendeley_size' => $size,
+                    'local_size' => $localSize,
+                ]);
+            }
+
+            $this->finishPdf(
+                $saved,
+                'uploaded',
+                "PDF terunggah ke Mendeley (file {$fileId}, ".number_format($size ?? ($localSize === false ? 0 : $localSize)).' byte).',
+                $fileId,
+                isset($data['filehash']) && is_string($data['filehash']) ? $data['filehash'] : null
+            );
+
+            $this->touchSync($user);
+
+            return ['uploaded' => true, 'mendeley_file_id' => $fileId];
+        } finally {
+            if (is_string($tmpPath)) {
+                @unlink($tmpPath);
+            }
+        }
+    }
+
+    /**
+     * Terminal 'failed' for the upload job's final attempt: never
+     * overwrites an 'uploaded' row, never leaves a 'pending' behind.
+     */
+    public function markPdfFailed(SavedPaper $saved, string $message): void
+    {
+        if ($saved->pdf_status === 'uploaded' || $saved->mendeley_file_id !== null) {
+            return;
+        }
+
+        $this->finishPdf($saved, 'failed', $message);
+    }
+
+    /**
+     * Re-check GET /files and adopt the first file found. Returns the
+     * file id, or null when nothing is attached.
+     */
+    private function adoptRemoteFile(SavedPaper $saved, MendeleyClientInterface $client, string $documentId): ?string
+    {
+        $listed = $client->listFiles($documentId);
+
+        if (! $listed->ok || ! is_array($listed->data) || $listed->data === []) {
+            return null;
+        }
+
+        $file = $listed->data[0];
+        $fileId = isset($file['id']) ? (string) $file['id'] : '';
+
+        if ($fileId === '') {
+            return null;
+        }
+
+        $this->finishPdf(
+            $saved,
+            'uploaded',
+            'PDF sudah terlampir di Mendeley.',
+            $fileId,
+            isset($file['filehash']) && is_string($file['filehash']) ? $file['filehash'] : null
+        );
+
+        return $fileId;
+    }
+
+    /**
+     * Write the pdf_status column AND close the matching pdf_upload
+     * sync log (the 'running' one started at dispatch, or a final
+     * log when the service was called directly). Log status 'done'
+     * for terminal non-failures (uploaded / unavailable), 'failed'
+     * for failures.
+     */
+    private function finishPdf(SavedPaper $saved, string $pdfStatus, string $message, ?string $fileId = null, ?string $filehash = null): void
+    {
+        $updates = ['pdf_status' => $pdfStatus];
+
+        if ($fileId !== null) {
+            $updates['mendeley_file_id'] = $fileId;
+        }
+
+        if ($filehash !== null) {
+            $updates['pdf_filehash'] = $filehash;
+        }
+
+        $saved->update($updates);
+
+        $this->finishSyncLog(
+            $saved->project->user,
+            $saved->project_id,
+            $saved->id,
+            'pdf_upload',
+            $pdfStatus === 'failed' ? 'failed' : 'done',
+            message: $message
+        );
+    }
+
+    /**
+     * Download errors that retrying can never fix: the size cap, a
+     * link that is a web page instead of a PDF, or an empty file.
+     * Everything else (HTTP 4xx/5xx, network, timeout) is treated as
+     * transient so the job retries it. The composite "Semua sumber
+     * PDF gagal" message is permanent when it contains one of these
+     * signals (e.g. a too-large PDF on both sources).
+     */
+    private function isPermanentDownloadError(string $error): bool
+    {
+        return str_contains($error, 'PDF terlalu besar')
+            || str_contains($error, 'halaman web, bukan file PDF')
+            || str_contains($error, 'File PDF yang diunduh kosong');
+    }
+
+    /**
+     * Upload filename: ASCII slug of the paper title (max 100 chars)
+     * + .pdf; falls back to paper-{id}.pdf when the title has no
+     * slug-able characters. Mendeley treats the name as a suggestion
+     * only (the live probe showed it normalising '-' to '_').
+     */
+    private function pdfFilename(Paper $paper): string
+    {
+        $max = max(10, (int) config('mendeley.pdf_upload.filename_max_length', 100));
+        $slug = rtrim(mb_substr(Str::slug((string) $paper->title, '-'), 0, $max), '-');
+
+        if ($slug === '') {
+            return "paper-{$paper->id}.pdf";
+        }
+
+        return $slug.'.pdf';
+    }
+
+    private function fullText(): FullTextService
+    {
+        return $this->fullText ?? app(FullTextService::class);
     }
 
     /** Create a 'running' log at dispatch time; the job finishes it. */

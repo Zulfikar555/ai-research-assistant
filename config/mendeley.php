@@ -43,6 +43,19 @@ return [
     // Max library documents fetched per import run.
     'import_limit' => (int) env('MENDELEY_IMPORT_LIMIT', 100),
 
+    // Automatic Open Access PDF upload to Mendeley (Fase 11). The
+    // upload job only ever sends PDFs downloaded through
+    // FullTextService (legal OA sources only). 'enabled' is the
+    // kill-switch: false = metadata sync keeps working, no PDF is
+    // ever attempted. 'max_attempts' mirrors the upload job's $tries;
+    // 'retry_backoff_seconds' is the per-attempt release delay.
+    'pdf_upload' => [
+        'enabled' => env('MENDELEY_PDF_UPLOAD_ENABLED', true),
+        'max_attempts' => (int) env('MENDELEY_PDF_UPLOAD_MAX_ATTEMPTS', 3),
+        'retry_backoff_seconds' => [60, 300],
+        'filename_max_length' => (int) env('MENDELEY_PDF_UPLOAD_FILENAME_MAX_LENGTH', 100),
+    ],
+
     // In-app OAuth (Fase 10). Empty = OAuth connect unavailable on
     // this deployment (the vault path may still work locally).
     'client_id' => env('MENDELEY_CLIENT_ID', ''),

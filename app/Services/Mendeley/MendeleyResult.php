@@ -16,6 +16,7 @@ final readonly class MendeleyResult
         public ?string $error = null,
         public bool $rateLimited = false,
         public bool $unauthorized = false,
+        public ?int $retryAfter = null,
     ) {}
 
     public static function success(?int $status, mixed $data): self
@@ -23,7 +24,7 @@ final readonly class MendeleyResult
         return new self(ok: true, status: $status, data: $data);
     }
 
-    public static function failure(?int $status, ?string $error, bool $rateLimited = false, bool $unauthorized = false): self
+    public static function failure(?int $status, ?string $error, bool $rateLimited = false, bool $unauthorized = false, ?int $retryAfter = null): self
     {
         return new self(
             ok: false,
@@ -31,6 +32,7 @@ final readonly class MendeleyResult
             error: $error ?? 'Mendeley tidak dapat dihubungi.',
             rateLimited: $rateLimited,
             unauthorized: $unauthorized,
+            retryAfter: $retryAfter,
         );
     }
 }

@@ -22,6 +22,12 @@ class FakeMendeleyClient implements MendeleyClientInterface
         public ?MendeleyResult $listError = null,
         public ?MendeleyResult $addError = null,
         public ?MendeleyResult $deleteError = null,
+        /** @var list<array<string, mixed>> files returned by listFiles */
+        public array $files = [],
+        /** @var array<string, mixed>|null file object returned by uploadFile */
+        public ?array $uploadFile = ['id' => 'mendeley-file-1', 'size' => 1234, 'filehash' => 'abc123'],
+        public ?MendeleyResult $listFilesError = null,
+        public ?MendeleyResult $uploadError = null,
     ) {}
 
     public function profile(): MendeleyResult
@@ -63,6 +69,24 @@ class FakeMendeleyClient implements MendeleyClientInterface
         $this->calls[] = ['method' => 'deleteDocument', 'args' => $id];
 
         return $this->deleteError ?? MendeleyResult::success(200, ['deleted' => true, 'id' => $id]);
+    }
+
+    public function listFiles(string $documentId): MendeleyResult
+    {
+        $this->calls[] = ['method' => 'listFiles', 'args' => $documentId];
+
+        return $this->listFilesError ?? MendeleyResult::success(200, $this->files);
+    }
+
+    public function uploadFile(string $documentId, string $path, string $filename): MendeleyResult
+    {
+        $this->calls[] = ['method' => 'uploadFile', 'args' => [
+            'document_id' => $documentId,
+            'path' => $path,
+            'filename' => $filename,
+        ]];
+
+        return $this->uploadError ?? MendeleyResult::success(201, $this->uploadFile);
     }
 
     public function callsTo(string $method): int
