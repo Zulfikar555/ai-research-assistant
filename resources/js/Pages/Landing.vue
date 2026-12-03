@@ -50,10 +50,6 @@ import GuestLayout from '@/Layouts/GuestLayout.vue';
                     </div>
                 </div>
             </div>
-
-            <footer class="anim-fade anim-delay-3 mt-16 border-t border-line pt-6 text-sm text-ink-soft">
-                AI Research Assistant &middot; Fase 1 — Autentikasi & Landing
-            </footer>
         </div>
     </GuestLayout>
 </template>
