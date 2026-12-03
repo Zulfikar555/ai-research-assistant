@@ -18,10 +18,6 @@ defineProps({
             <Link href="/" class="anim-fade">
                 <ApplicationLogo class="h-16 w-16 fill-current text-ink" />
             </Link>
-            <Link href="/" class="anim-rise anim-delay-1 mt-4 text-center">
-                <span class="block font-serif text-2xl leading-none text-ink">Riset AI</span>
-                <span class="mt-2 block text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-faint">Asisten Riset Akademik</span>
-            </Link>
         </div>
 
         <div

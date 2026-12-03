@@ -10,7 +10,6 @@ import GuestLayout from '@/Layouts/GuestLayout.vue';
         <div class="mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-8 lg:pt-14">
             <div class="grid gap-10 lg:grid-cols-12 lg:gap-12">
                 <div class="lg:col-span-7">
-                    <p class="anim-fade text-xs font-semibold uppercase tracking-[0.22em] text-forest">Asisten Riset Akademik</p>
                     <h1 class="anim-rise anim-delay-1 mt-4 font-serif text-5xl font-medium leading-[1.05] text-ink sm:text-6xl">
                         AI Research Assistant
                     </h1>
