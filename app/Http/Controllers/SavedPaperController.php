@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SaveToMendeley;
 use App\Models\MendeleySyncLog;
 use App\Models\Paper;
 use App\Models\PaperFullText;
@@ -107,6 +108,15 @@ class SavedPaperController extends Controller
             ['paper_id' => $model->id],
             ['notes' => $data['notes'] ?? null]
         );
+
+        // Auto-sync (Fase 10): a newly saved paper is pushed to the
+        // owner's Mendeley automatically when they are connected and
+        // have not switched auto-sync off. The job logs failures
+        // honestly; a Mendeley failure never fails the save itself.
+        if ($saved->wasRecentlyCreated && $this->mendeley->autoSyncEnabled($request->user())) {
+            $this->mendeley->startSyncLog($request->user(), $owned->id, $saved->id, 'export');
+            SaveToMendeley::dispatch($saved->id);
+        }
 
         return response()->json([
             'saved_paper_id' => $saved->id,

@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FullTextController;
+use App\Http\Controllers\JournalDownloadController;
 use App\Http\Controllers\KeywordSetController;
 use App\Http\Controllers\MendeleyController;
+use App\Http\Controllers\MendeleyOAuthController;
 use App\Http\Controllers\PaperAnalysisController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectJournalSearchController;
@@ -100,7 +102,26 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/papers/{savedPaper}/full-text/status', [FullTextController::class, 'status'])
         ->name('projects.papers.fulltext.status');
 
+    // Journal PDF download (Fase 10, SPEC "DOWNLOAD PDF"): OA only,
+    // streamed as an attachment from a temp file, never stored.
+    Route::get('/projects/{project}/papers/{savedPaper}/download', [JournalDownloadController::class, 'downloadSaved'])
+        ->middleware('throttle:10,1')
+        ->name('projects.papers.download');
+    Route::get('/projects/{project}/articles/download', [JournalDownloadController::class, 'downloadArticle'])
+        ->middleware('throttle:10,1')
+        ->name('projects.articles.download');
+
     // Mendeley integration (Fase 8): vault credential, sync via queue.
+    // Fase 10 adds per-user in-app OAuth (GET connect/callback) and
+    // the auto-sync toggle, so the hosted deployment can serve every
+    // user with their own Mendeley account.
+    Route::get('/mendeley/connect', [MendeleyOAuthController::class, 'connect'])
+        ->name('mendeley.connect');
+    Route::get('/mendeley/callback', [MendeleyOAuthController::class, 'callback'])
+        ->name('mendeley.callback');
+    Route::post('/mendeley/auto-sync', [MendeleyController::class, 'autoSync'])
+        ->middleware('throttle:10,1')
+        ->name('mendeley.auto-sync');
     Route::get('/mendeley/status', [MendeleyController::class, 'status'])
         ->name('mendeley.status');
     Route::post('/mendeley/reconnect', [MendeleyController::class, 'reconnect'])

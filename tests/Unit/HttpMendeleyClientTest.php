@@ -1,0 +1,246 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\MendeleyConnection;
+use App\Models\User;
+use App\Services\Mendeley\HttpMendeleyClient;
+use App\Services\Mendeley\MendeleyOAuthClient;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class HttpMendeleyClientTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function connection(array $overrides = []): MendeleyConnection
+    {
+        $user = User::factory()->create();
+
+        return MendeleyConnection::factory()->for($user)->create(array_merge([
+            'source' => 'oauth',
+            'status' => 'connected',
+            'access_token' => 'token-1',
+            'refresh_token' => 'refresh-1',
+            'token_expires_at' => now()->addHour(),
+        ], $overrides));
+    }
+
+    private function client(MendeleyConnection $connection): HttpMendeleyClient
+    {
+        return new HttpMendeleyClient($connection, new MendeleyOAuthClient);
+    }
+
+    public function test_profile_returns_parsed_profile(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake([
+            'api.mendeley.com/profiles/me' => Http::response([
+                'id' => 'mendeley-user-1',
+                'display_name' => 'Test User',
+                'email' => 'test@example.org',
+            ], 200),
+        ]);
+
+        $result = $this->client($connection)->profile();
+
+        $this->assertTrue($result->ok);
+        $this->assertSame('Test User', $result->data['display_name']);
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/profiles/me')
+                && ($request->header('Authorization')[0] ?? '') === 'Bearer token-1'
+                && ! str_contains($request->header('Accept')[0] ?? '', 'vnd.mendeley-document');
+        });
+    }
+
+    public function test_list_documents_returns_list(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake([
+            'api.mendeley.com/documents*' => Http::response([
+                ['id' => 'doc-1', 'title' => 'Paper Satu'],
+                ['id' => 'doc-2', 'title' => 'Paper Dua'],
+            ], 200),
+        ]);
+
+        $result = $this->client($connection)->listDocuments(10);
+
+        $this->assertTrue($result->ok);
+        $this->assertCount(2, $result->data);
+    }
+
+    public function test_add_document_uses_vendor_media_type_and_full_payload(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake([
+            'api.mendeley.com/documents' => Http::response(['id' => 'doc-new'], 201),
+        ]);
+
+        $result = $this->client($connection)->addDocument([
+            'title' => 'Survei Daring',
+            'type' => 'journal',
+            'doi' => '10.1000/abc.123',
+            'authors' => ['Siti Aminah', 'Budi Santoso'],
+            'year' => 2024,
+            'source' => 'Journal of Research Automation',
+            'abstract' => 'Abstrak singkat.',
+        ]);
+
+        $this->assertTrue($result->ok);
+        $this->assertSame('doc-new', $result->data['id']);
+
+        Http::assertSent(function ($request) {
+            $contentType = $request->header('Content-Type')[0] ?? '';
+            $accept = $request->header('Accept')[0] ?? '';
+            $data = $request->data();
+
+            return $request->method() === 'POST'
+                && str_contains($request->url(), '/documents')
+                && $contentType === 'application/vnd.mendeley-document.1+json'
+                && $accept === 'application/vnd.mendeley-document.1+json'
+                && $data['title'] === 'Survei Daring'
+                && $data['identifiers']['doi'] === '10.1000/abc.123'
+                && $data['year'] === 2024
+                && $data['authors'][0] === ['first_name' => 'Siti', 'last_name' => 'Aminah'];
+        });
+    }
+
+    public function test_delete_document_treats_empty_204_as_success(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake([
+            'api.mendeley.com/documents/*' => Http::response('', 204),
+        ]);
+
+        $result = $this->client($connection)->deleteDocument('doc-1');
+
+        $this->assertTrue($result->ok);
+        $this->assertSame(204, $result->status);
+    }
+
+    public function test_unauthorized_without_refresh_token_is_unauthorized(): void
+    {
+        $connection = $this->connection(['refresh_token' => 'refresh-1']);
+
+        Http::fake([
+            'api.mendeley.com/profiles/me' => Http::response(['message' => 'Unauthorized'], 401),
+        ]);
+
+        // Force the 401 path without a usable refresh: blank the refresh token.
+        $connection->update(['refresh_token' => null]);
+        $connection->refresh();
+
+        $result = $this->client($connection)->profile();
+
+        $this->assertFalse($result->ok);
+        $this->assertTrue($result->unauthorized);
+    }
+
+    public function test_401_refreshes_token_and_retries_once(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/oauth/token')) {
+                return Http::response([
+                    'access_token' => 'token-2',
+                    'refresh_token' => 'refresh-2',
+                    'expires_in' => 3600,
+                ], 200);
+            }
+
+            $auth = $request->header('Authorization')[0] ?? '';
+
+            if ($auth === 'Bearer token-1') {
+                return Http::response(['message' => 'Unauthorized'], 401);
+            }
+
+            return Http::response(['id' => 'mendeley-user-1', 'display_name' => 'Test User'], 200);
+        });
+
+        $result = $this->client($connection)->profile();
+
+        $this->assertTrue($result->ok);
+        $this->assertSame('Test User', $result->data['display_name']);
+
+        $connection->refresh();
+        $this->assertSame('token-2', $connection->access_token);
+        $this->assertSame('refresh-2', $connection->refresh_token);
+        $this->assertNotNull($connection->token_expires_at);
+
+        // One token refresh, two profile attempts (401, then the retry).
+        $recorded = Http::recorded();
+        $tokenCalls = $recorded->filter(fn ($pair) => str_contains($pair[0]->url(), '/oauth/token'));
+        $profileCalls = $recorded->filter(fn ($pair) => str_contains($pair[0]->url(), '/profiles/me'));
+        $this->assertCount(1, $tokenCalls);
+        $this->assertCount(2, $profileCalls);
+    }
+
+    public function test_failed_refresh_marks_connection_unavailable(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/oauth/token')) {
+                return Http::response(['error' => 'invalid_grant'], 400);
+            }
+
+            return Http::response(['message' => 'Unauthorized'], 401);
+        });
+
+        $result = $this->client($connection)->profile();
+
+        $this->assertFalse($result->ok);
+        $this->assertTrue($result->unauthorized);
+
+        $connection->refresh();
+        $this->assertSame('unavailable', $connection->status);
+        $this->assertStringContainsString('Sesi Mendeley berakhir', (string) $connection->last_error);
+    }
+
+    public function test_expired_token_is_refreshed_proactively(): void
+    {
+        $connection = $this->connection(['token_expires_at' => now()->subHour()]);
+
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/oauth/token')) {
+                return Http::response([
+                    'access_token' => 'token-2',
+                    'refresh_token' => 'refresh-2',
+                    'expires_in' => 3600,
+                ], 200);
+            }
+
+            return Http::response(['id' => 'mendeley-user-1', 'display_name' => 'Test User'], 200);
+        });
+
+        $result = $this->client($connection)->profile();
+
+        $this->assertTrue($result->ok);
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/profiles/me')
+                && ($request->header('Authorization')[0] ?? '') === 'Bearer token-2';
+        });
+    }
+
+    public function test_rate_limit_is_flagged(): void
+    {
+        $connection = $this->connection();
+
+        Http::fake([
+            'api.mendeley.com/documents*' => Http::response(['message' => 'Too many requests'], 429),
+        ]);
+
+        $result = $this->client($connection)->listDocuments();
+
+        $this->assertFalse($result->ok);
+        $this->assertTrue($result->rateLimited);
+    }
+}

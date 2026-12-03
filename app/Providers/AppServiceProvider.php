@@ -17,7 +17,9 @@ use App\Services\AcademicSearch\CrossrefSearchProvider;
 use App\Services\AcademicSearch\MetadataValidator;
 use App\Services\AcademicSearch\OpenAlexSearchProvider;
 use App\Services\AcademicSearch\SemanticScholarSearchProvider;
+use App\Services\Mendeley\MendeleyClientFactory;
 use App\Services\Mendeley\MendeleyClientInterface;
+use App\Services\Mendeley\MendeleyOAuthClient;
 use App\Services\Mendeley\MendeleyService;
 use App\Services\Mendeley\ProcessMendeleyClient;
 use App\Services\Telegram\HttpTelegramClient;
@@ -70,14 +72,23 @@ class AppServiceProvider extends ServiceProvider
             $app->make(PdfTextExtractor::class)
         ));
 
-        // Mendeley integration (Fase 8): swappable client behind an
-        // interface so tests can fake the helper boundary.
+        // Mendeley integration (Fase 8 + Fase 10): swappable client
+        // behind an interface so tests can fake the helper boundary.
+        // Fase 10 adds a per-user factory: a user with their own
+        // in-app OAuth tokens gets a direct HTTP client; everyone else
+        // gets the vault helper (local) or the test fake.
+        $this->app->singleton(MendeleyOAuthClient::class);
+        $this->app->singleton(MendeleyClientFactory::class, fn ($app) => new MendeleyClientFactory(
+            $app->make(MendeleyOAuthClient::class),
+            fn () => $app->make(MendeleyClientInterface::class)
+        ));
         $this->app->singleton(MendeleyClientInterface::class, fn () => new ProcessMendeleyClient(
             (string) config('mendeley.helper_path'),
             (int) config('mendeley.timeout', 30)
         ));
         $this->app->singleton(MendeleyService::class, fn ($app) => new MendeleyService(
-            $app->make(MendeleyClientInterface::class)
+            $app->make(MendeleyClientInterface::class),
+            $app->make(MendeleyClientFactory::class)
         ));
 
         // Telegram bot (Fase 9): swappable client behind an interface

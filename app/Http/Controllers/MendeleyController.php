@@ -42,9 +42,31 @@ class MendeleyController extends Controller
     {
         $connection = $this->service->disconnect($request->user());
 
+        $message = $connection->source === 'oauth'
+            ? 'Mendeley diputus dan token akses dihapus dari aplikasi. Hubungkan lagi kapan saja dari dashboard (sinkronisasi otomatis juga berhenti).'
+            : 'Mendeley diputus secara lokal. Kredensial di vault tidak dicabut; hubungkan lagi kapan saja dari dashboard.';
+
         return response()->json([
             'status' => $connection->status,
-            'message' => 'Mendeley diputus secara lokal. Kredensial di vault tidak dicabut; hubungkan lagi kapan saja dari dashboard.',
+            'message' => $message,
+        ]);
+    }
+
+    /** Switch automatic sync to Mendeley on/off for the current user. */
+    public function autoSync(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        $connection = $this->service->setAutoSync($request->user(), (bool) $data['enabled']);
+
+        return response()->json([
+            'status' => $connection->status,
+            'auto_sync' => (bool) $connection->auto_sync,
+            'message' => $connection->auto_sync
+                ? 'Sinkronisasi otomatis ke Mendeley diaktifkan.'
+                : 'Sinkronisasi otomatis ke Mendeley dimatikan (tombol "Simpan ke Mendeley" tetap bisa dipakai).',
         ]);
     }
 

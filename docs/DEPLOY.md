@@ -63,12 +63,14 @@ config, or Procfile to write.
 5. **Polling gated by mode.** Schedule `telegram:poll` only when
    `TELEGRAM_MODE=poll`; the `telegram:poll` command itself refuses to
    run in webhook mode (a set webhook makes `getUpdates` return 409).
-6. **`MendeleyService::isConfigured()` + graceful degradation.** Mendeley
-   stays local-only for now (no env-token OAuth refresh in this step).
-   When the helper path is absent/unconfigured, status reports
-   `not_configured`, save/import answer 503 with a clear message pointing
-   at the RIS/BibTeX export fallback, and nothing crashes. Full
-   env-token Mendeley support is a later step.
+6. **`MendeleyService::isConfigured()` + graceful degradation.** When
+   neither the vault helper nor the OAuth app credential is set, status
+   reports `not_configured`, save/import answer 503 with a clear message
+   pointing at the RIS/BibTeX export fallback, and nothing crashes.
+   **Fase 10 (Dec 2026) added full per-user OAuth support on the host**
+   (see `docs/PHASE10-STATE.md`): with `MENDELEY_CLIENT_ID` /
+   `MENDELEY_CLIENT_SECRET` set, each user connects their own Mendeley
+   account in the app and Mendeley works on the host too.
 7. **`config/database.php` — `DB_URL` fallback.** The MySQL addon injects
    its connection string as `DATABASE_URL`, but Laravel 11+ reads
    `DB_URL`. Make the `mysql` connection fall back to it:
@@ -137,7 +139,9 @@ whole value including the `base64:` prefix.
 | `TELEGRAM_BOT_USERNAME` | `amoeba_agentbot` |
 | `TELEGRAM_MODE` | `webhook` |
 | `TELEGRAM_WEBHOOK_SECRET` | app-generated random string (see below) |
-| `MENDELEY_HELPER_PATH` | leave empty on the host (Mendeley is local-only) |
+| `MENDELEY_HELPER_PATH` | leave empty on the host (vault path is local-only; the host uses per-user OAuth below) |
+| `MENDELEY_CLIENT_ID` | client ID of the app's own Mendeley app (Fase 10 — register a SECOND Mendeley app at dev.mendeley.com; the vault app's redirect URI must stay `https://agent.meta.ai/api/hatch/oauth/callback`) |
+| `MENDELEY_CLIENT_SECRET` | client secret of that Mendeley app (never in the repo) |
 | `TELEGRAM_HELPER_PATH` | leave empty on the host (env-direct mode is used) |
 
 `TELEGRAM_WEBHOOK_SECRET` is app-generated, not a provider credential:
@@ -164,7 +168,7 @@ worker and the scheduler, then starts the web server:
 #!/usr/bin/env bash
 set -e
 php artisan migrate --force
-php artisan queue:work redis --queue=telegram,academic-search,ai-analysis --tries=2 --timeout=300 --sleep=3 &
+php artisan queue:work redis --queue=telegram,academic-search,ai-analysis,mendeley --tries=2 --timeout=300 --sleep=3 &
 php artisan schedule:work &
 exec ethiodeploy-start
 ```
@@ -173,8 +177,12 @@ One-line equivalent (if you prefer to set it directly in the dashboard
 instead of the script):
 
 ```bash
-php artisan migrate --force && php artisan queue:work redis --queue=telegram,academic-search,ai-analysis --tries=2 --timeout=300 --sleep=3 & php artisan schedule:work & ethiodeploy-start
+php artisan migrate --force && php artisan queue:work redis --queue=telegram,academic-search,ai-analysis,mendeley --tries=2 --timeout=300 --sleep=3 & php artisan schedule:work & ethiodeploy-start
 ```
+
+The `mendeley` queue was added in Fase 10 (Dec 2026): before that the
+worker never listened to it, so Mendeley save/import jobs sat queued
+forever on the host.
 
 Background processes are not restarted on their own if they crash — check
 the Logs tab after changes. On the host, `schedule:work` has nothing to
@@ -205,10 +213,11 @@ selected by `TELEGRAM_MODE`.
 ## Worker + scheduler
 
 - **Queue worker** (`queue:work redis`, queues `telegram`,
-  `academic-search`, `ai-analysis`): processes Telegram search jobs, AI
-  analysis jobs and analysis notifications. Without it, `/search` and
-  `/analyze` from Telegram are accepted but never answered, and web
-  analyses sit queued.
+  `academic-search`, `ai-analysis`, `mendeley`): processes Telegram search jobs, AI
+  analysis jobs, analysis notifications, and Mendeley save/import jobs.
+  Without it, `/search` and `/analyze` from Telegram are accepted but
+  never answered, web analyses sit queued, and "Save to Mendeley" never
+  completes.
 - **Scheduler** (`schedule:work`): runs due tasks every minute, the same
   as a cron entry calling `schedule:run`. EthioDeploy has no cron service
   type — a job has to run on a timer inside a worker process, which is
@@ -243,7 +252,7 @@ second service is needed or used.
 | Auth, projects, journal search, saved papers, RIS/BibTeX export | yes | yes |
 | AI literature analysis, keyword research, full-text analysis | LLM via local relay (vault) | LLM via `LLM_API_KEY` + `LLM_BASE_URL` (env-direct) |
 | Telegram bot | polling via helper (vault) | webhook via `TELEGRAM_BOT_TOKEN` (env-direct) |
-| Mendeley sync | helper (vault) | **local-only** — status shows "not configured", save/import point at RIS/BibTeX export |
+| Mendeley sync | helper (vault) | **per-user in-app OAuth** (Fase 10): each user connects their own Mendeley account; auto-sync on save. Without `MENDELEY_CLIENT_ID`/`SECRET` the panel shows "not configured" and save/import point at RIS/BibTeX export |
 | WhatsApp | not built (adapter documented in `docs/PHASE9-STATE.md`) | not built |
 
 ## Verification checklist (after first deploy)
@@ -259,7 +268,11 @@ second service is needed or used.
    env-direct mode; check Logs on failure).
 6. `php artisan telegram:webhook` output shows the app URL; send
    `/search <topic>` to @amoeba_agentbot and get a reply.
-7. Mendeley panel shows "not configured on this deployment" (not a
+7. Mendeley: with `MENDELEY_CLIENT_ID`/`SECRET` set (second Mendeley app,
+   redirect URI `https://<project-slug>.ethiodeploy.app/mendeley/callback`),
+   the dashboard panel offers "Hubungkan Mendeley" — connect a Mendeley
+   account, save a paper, and confirm it appears in that Mendeley
+   library. Without the env vars the panel shows "not configured" (not a
    crash) and the RIS/BibTeX fallback is offered.
 8. Push a trivial commit and confirm the redeploy picks it up.
 

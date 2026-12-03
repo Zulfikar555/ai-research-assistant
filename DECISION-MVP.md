@@ -26,4 +26,38 @@ Untuk sekarang, siapkan konfigurasi environment dan dokumentasi kebutuhan kreden
 - Setiap fase harus bisa diuji sebelum melanjutkan ke fase berikutnya.
 - Setelah audit dan instalasi selesai, laporkan hasil serta penggunaan resource VM.
 
+## 6. Penggunaan umum — Fase 10 (keputusan user 3 Des 2026 ~12:14 WIB)
+
+Aplikasi ini dipakai untuk UMUM, bukan single-user pribadi. Ini merevisi
+keputusan (4) di atas: setiap pengguna mendaftar akun sendiri, menghubungkan
+akun Mendeley-nya sendiri di dalam aplikasi (OAuth per pengguna, token
+terenkripsi per pengguna di database), dan mendapat fitur download jurnal +
+simpan ke Mendeley. Paper yang disimpan tersinkron otomatis ke Mendeley
+milik pengguna itu (toggle auto-sync, default aktif). Bot Telegram tetap
+owner-only untuk sekarang — pemakaian bot untuk umum butuh redesign terpisah
+dan bukan bagian dari Fase 10.
+
+## 7. Fase 10 — Public Mendeley + Journal Download (3 Des 2026)
+
+- OAuth Mendeley di dalam aplikasi: `GET /mendeley/connect` →
+  `GET /mendeley/callback`, redirect URI `APP_URL + /mendeley/callback`.
+  Butuh app Mendeley KEDUA (client ID/secret baru) karena app pertama
+  (client ID 28168) redirect URI-nya callback vault dan tidak boleh diubah.
+  Env: `MENDELEY_CLIENT_ID`, `MENDELEY_CLIENT_SECRET` (di EthioDeploy).
+- Jalur vault Fase 8 tetap jalan lokal (helper + kredensial vault).
+  Pemilihan client per pengguna: OAuth bila koneksinya OAuth, vault bila
+  tidak. Token OAuth di-refresh otomatis (proaktif saat kedaluwarsa +
+  sekali saat 401); refresh gagal → status unavailable, pengguna
+  menghubungkan ulang.
+- Download jurnal: hanya PDF open access legal (provider lalu Unpaywall),
+  di-stream sebagai attachment dari file temp, tidak pernah disimpan.
+  Tombol "Download PDF" di kartu hasil pencarian, halaman detail artikel,
+  dan halaman jurnal tersimpan.
+- Auto-sync: paper baru yang disimpan langsung di-push ke Mendeley
+  pemiliknya bila terhubung + toggle aktif; kegagalan dicatat di log,
+  tidak pernah menggagalkan penyimpanan.
+- Worker di hosting harus mendengarkan queue `mendeley` juga
+  (`bin/start.sh` diperbarui) — sebelumnya queue ini tidak ada di daftar
+  worker, jadi job Mendeley tidak akan jalan di deployment.
+
 Mulai dari persiapan environment dan MVP. Jangan langsung membangun semua modul sekaligus.

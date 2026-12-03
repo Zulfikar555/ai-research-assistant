@@ -191,6 +191,22 @@ const showingNavigationDropdown = ref(false);
                 </div>
             </nav>
 
+            <!-- Flash messages (Fase 10): success and error banners, e.g. Mendeley OAuth and journal download. -->
+            <div v-if="$page.props.flash?.success || $page.props.flash?.error" class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+                <div
+                    v-if="$page.props.flash?.success"
+                    class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                >
+                    {{ $page.props.flash.success }}
+                </div>
+                <div
+                    v-if="$page.props.flash?.error"
+                    class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800"
+                >
+                    {{ $page.props.flash.error }}
+                </div>
+            </div>
+
             <!-- Page Heading -->
             <header
                 class="bg-white shadow"

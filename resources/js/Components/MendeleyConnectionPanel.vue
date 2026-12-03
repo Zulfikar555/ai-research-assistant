@@ -51,8 +51,28 @@ function reconnect() {
     return call('post', route('mendeley.reconnect'));
 }
 
+async function toggleAutoSync(event) {
+    const enabled = event.target.checked;
+    working.value = true;
+    error.value = '';
+    notice.value = '';
+    try {
+        const response = await window.axios.post(route('mendeley.auto-sync'), { enabled }, { headers: { Accept: 'application/json' } });
+        summary.value.auto_sync = response.data.auto_sync;
+        notice.value = response.data.message || '';
+    } catch (e) {
+        error.value = e.response?.data?.message || 'Gagal mengubah sinkronisasi otomatis.';
+        event.target.checked = !enabled;
+    } finally {
+        working.value = false;
+    }
+}
+
 function disconnect() {
-    if (!window.confirm('Putuskan Mendeley secara lokal? Sinkronisasi berhenti, tapi kredensial di vault TIDAK dicabut — kamu bisa menghubungkan lagi kapan saja.')) return;
+    const message = summary.source === 'oauth'
+        ? 'Putuskan Mendeley? Token akses kamu akan dihapus dari aplikasi dan sinkronisasi berhenti. Kamu bisa menghubungkan lagi kapan saja.'
+        : 'Putuskan Mendeley secara lokal? Sinkronisasi berhenti, tapi kredensial di vault TIDAK dicabut — kamu bisa menghubungkan lagi kapan saja.';
+    if (!window.confirm(message)) return;
     return call('post', route('mendeley.disconnect'));
 }
 </script>
@@ -80,16 +100,38 @@ function disconnect() {
             </p>
 
             <p v-if="summary.status === 'disconnected'" class="text-sm text-gray-600">
-                Mendeley diputus secara lokal — sinkronisasi berhenti. Kredensial di vault tidak dicabut, jadi kamu bisa menghubungkan lagi tanpa mendaftar ulang.
+                <span v-if="summary.source === 'oauth'">Mendeley diputus — token akses sudah dihapus dari aplikasi. Hubungkan lagi dengan akun Mendeley kamu.</span>
+                <span v-else>Mendeley diputus secara lokal — sinkronisasi berhenti. Kredensial di vault tidak dicabut, jadi kamu bisa menghubungkan lagi tanpa mendaftar ulang.</span>
             </p>
 
             <p v-if="summary.status === 'not_configured'" class="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700">
                 Mendeley tidak dikonfigurasi di deployment ini — sinkronisasi Mendeley hanya berjalan di lingkungan lokal. Gunakan ekspor RIS/BibTeX dari halaman jurnal tersimpan.
             </p>
 
+            <label v-if="summary.status === 'connected'" class="flex cursor-pointer items-start gap-2 text-sm text-gray-700">
+                <input
+                    type="checkbox"
+                    :checked="summary.auto_sync !== false"
+                    :disabled="working"
+                    class="mt-0.5 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-60"
+                    @change="toggleAutoSync"
+                />
+                <span>
+                    <span class="font-medium">Sinkronisasi otomatis ke Mendeley</span>
+                    <span class="block text-xs text-gray-500">Paper yang kamu simpan langsung dikirim ke library Mendeley kamu tanpa klik tombol.</span>
+                </span>
+            </label>
+
             <div class="flex flex-wrap gap-2">
+                <a
+                    v-if="summary.oauth_configured && summary.status !== 'connected'"
+                    :href="route('mendeley.connect')"
+                    class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+                >
+                    Hubungkan Mendeley
+                </a>
                 <button
-                    v-if="summary.status !== 'connected' && summary.status !== 'not_configured'"
+                    v-if="!summary.oauth_configured && summary.status === 'disconnected'"
                     type="button"
                     :disabled="working"
                     class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
@@ -122,7 +164,8 @@ function disconnect() {
         </div>
 
         <p class="mt-4 text-xs text-gray-500">
-            Kredensial Mendeley disimpan terenkripsi di vault Muse (bukan di aplikasi ini). Kalau Mendeley tidak tersedia, tetap bisa ekspor RIS/BibTeX dari halaman jurnal tersimpan.
+            <span v-if="summary.source === 'oauth'">Kamu terhubung dengan akun Mendeley kamu sendiri; token disimpan terenkripsi di aplikasi ini dan bisa dicabut kapan saja lewat tombol Putuskan.</span>
+            <span v-else>Kredensial Mendeley disimpan terenkripsi di vault Muse (bukan di aplikasi ini). Kalau Mendeley tidak tersedia, tetap bisa ekspor RIS/BibTeX dari halaman jurnal tersimpan.</span>
         </p>
     </section>
 </template>

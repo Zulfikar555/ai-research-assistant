@@ -63,6 +63,84 @@ class FullTextService
     }
 
     /**
+     * Download the legal OA PDF for a paper to $path (streamed,
+     * size-capped). The same rules as fetch(): provider URL first,
+     * then a lazy Unpaywall lookup as fallback — OA only, never
+     * paywall or piracy. Does NOT touch any PaperFullText row, so
+     * callers that stream the file straight to the user (journal
+     * download) can use it too.
+     *
+     * @return array{source: string, url: string}|array{error: string, unavailable?: bool}
+     *
+     * @throws ProviderRateLimitedException when Unpaywall rate-limits us
+     */
+    public function download(Paper $paper, string $path): array
+    {
+        try {
+            $resolved = $this->resolvePdfUrl($paper);
+        } catch (ProviderUnavailableException $exception) {
+            Log::warning('ai.fulltext.unpaywall_failed', [
+                'paper_id' => $paper->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return ['error' => 'Gagal memeriksa Unpaywall: '.$exception->getMessage()];
+        }
+
+        if ($resolved === null) {
+            return [
+                'error' => 'Tidak ada PDF open access untuk paper ini (bukan open access, atau tidak ada tautan PDF pada metadata).',
+                'unavailable' => true,
+            ];
+        }
+
+        // Download attempts: the resolved URL first. Only if it fails and
+        // it came from the provider (and the paper has a DOI) do we look
+        // up Unpaywall's URL as a fallback (see class docblock) — the
+        // lookup is lazy so a successful provider download costs no
+        // extra API call.
+        $attempts = [$resolved];
+        $fallbackLookedUp = false;
+        $errors = [];
+        $index = 0;
+
+        while ($index < count($attempts)) {
+            $attempt = $attempts[$index];
+            $index++;
+
+            $error = $this->downloadPdf($attempt['url'], $path);
+
+            if ($error === null) {
+                return ['source' => $attempt['source'], 'url' => $attempt['url']];
+            }
+
+            $errors[] = $attempt['source'].': '.$error;
+
+            if (! $fallbackLookedUp && $attempt['source'] === 'provider' && ! empty($paper->doi)) {
+                $fallbackLookedUp = true;
+
+                try {
+                    $fallback = $this->resolveViaUnpaywall($paper->doi);
+                    if ($fallback !== null && $fallback['url'] !== $resolved['url']) {
+                        $attempts[] = $fallback;
+                    }
+                } catch (ProviderUnavailableException $exception) {
+                    Log::warning('ai.fulltext.unpaywall_fallback_failed', [
+                        'paper_id' => $paper->id,
+                        'message' => $exception->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        if (count($errors) > 1) {
+            return ['error' => 'Semua sumber PDF gagal — '.implode(' | ', $errors)];
+        }
+
+        return ['error' => $errors[0] ?? 'Gagal mengunduh PDF.'];
+    }
+
+    /**
      * Fetch + extract the full text for one PaperFullText row and persist
      * the honest outcome. Throws only for rate limits (the job releases
      * the work back to the queue); every other failure is recorded.
@@ -74,92 +152,27 @@ class FullTextService
         $paper = $record->paper;
         $record->update(['status' => 'running', 'error_message' => null]);
 
-        try {
-            $resolved = $this->resolvePdfUrl($paper);
-        } catch (ProviderUnavailableException $exception) {
-            $record->update([
-                'status' => 'failed',
-                'error_message' => 'Gagal memeriksa Unpaywall: '.$exception->getMessage(),
-            ]);
-
-            Log::warning('ai.fulltext.unpaywall_failed', [
-                'paper_id' => $paper->id,
-                'message' => $exception->getMessage(),
-            ]);
-
-            return;
-        }
-
-        if ($resolved === null) {
-            $record->update([
-                'status' => 'unavailable',
-                'error_message' => 'Tidak ada PDF open access untuk paper ini (bukan open access, atau tidak ada tautan PDF pada metadata).',
-            ]);
-
-            return;
-        }
-
-        // Download attempts: the resolved URL first. Only if it fails and
-        // it came from the provider (and the paper has a DOI) do we look
-        // up Unpaywall's URL as a fallback (see class docblock) — the
-        // lookup is lazy so a successful provider download costs no
-        // extra API call.
-        $attempts = [$resolved];
-        $fallbackLookedUp = false;
-
         $pdfPath = tempnam(sys_get_temp_dir(), 'oa-pdf-');
         $txtPath = $pdfPath.'.txt';
 
         try {
-            $downloaded = false;
-            $errors = [];
-            $index = 0;
+            $downloaded = $this->download($paper, $pdfPath);
 
-            while ($index < count($attempts)) {
-                $attempt = $attempts[$index];
-                $index++;
-
+            if (isset($downloaded['error'])) {
                 $record->update([
-                    'status' => 'running',
-                    'error_message' => null,
-                    'source' => $attempt['source'],
-                    'source_url' => $attempt['url'],
+                    'status' => ! empty($downloaded['unavailable']) ? 'unavailable' : 'failed',
+                    'error_message' => $downloaded['error'],
                 ]);
-
-                if ($this->downloadPdf($attempt['url'], $pdfPath, $record)) {
-                    $downloaded = true;
-                    break;
-                }
-
-                $errors[] = $attempt['source'].': '.($record->fresh()->error_message ?? 'gagal mengunduh');
-
-                if (! $fallbackLookedUp && $attempt['source'] === 'provider' && ! empty($paper->doi)) {
-                    $fallbackLookedUp = true;
-
-                    try {
-                        $fallback = $this->resolveViaUnpaywall($paper->doi);
-                        if ($fallback !== null && $fallback['url'] !== $resolved['url']) {
-                            $attempts[] = $fallback;
-                        }
-                    } catch (ProviderUnavailableException $exception) {
-                        Log::warning('ai.fulltext.unpaywall_fallback_failed', [
-                            'paper_id' => $paper->id,
-                            'message' => $exception->getMessage(),
-                        ]);
-                    }
-                }
-            }
-
-            if (! $downloaded) {
-                if (count($errors) > 1) {
-                    $record->update([
-                        'status' => 'failed',
-                        'error_message' => 'Semua sumber PDF gagal — '.implode(' | ', $errors),
-                    ]);
-                }
 
                 return;
             }
+
+            $record->update([
+                'status' => 'running',
+                'error_message' => null,
+                'source' => $downloaded['source'],
+                'source_url' => $downloaded['url'],
+            ]);
 
             if (! $this->extractor->available()) {
                 $record->update([
@@ -254,8 +267,13 @@ class FullTextService
         return ['url' => $pdf, 'source' => 'unpaywall'];
     }
 
-    /** Download a PDF to $path (streamed, size-capped). False when rejected. */
-    private function downloadPdf(string $url, string $pdfPath, PaperFullText $record): bool
+    /**
+     * Download a PDF to $path (streamed, size-capped). Null on success,
+     * otherwise the honest error message. Same rules as the old private
+     * helper, but without a PaperFullText row so the journal-download
+     * route can reuse it.
+     */
+    private function downloadPdf(string $url, string $pdfPath): ?string
     {
         $timeout = max(10, (int) config('ai.full_text.download_timeout', 60));
         $maxBytes = max(1, (int) config('ai.full_text.max_pdf_mb', 20)) * 1024 * 1024;
@@ -267,58 +285,33 @@ class FullTextService
                 ->sink($pdfPath)
                 ->get($url);
         } catch (\Throwable $exception) {
-            $record->update([
-                'status' => 'failed',
-                'error_message' => 'Gagal mengunduh PDF: '.mb_substr($exception->getMessage(), 0, 300),
-            ]);
-
             Log::warning('ai.fulltext.download_failed', [
                 'url' => $url,
                 'message' => $exception->getMessage(),
             ]);
 
-            return false;
+            return 'Gagal mengunduh PDF: '.mb_substr($exception->getMessage(), 0, 300);
         }
 
         if (! $response->successful()) {
-            $record->update([
-                'status' => 'failed',
-                'error_message' => 'Unduhan PDF gagal (HTTP '.$response->status().').',
-            ]);
-
-            return false;
+            return 'Unduhan PDF gagal (HTTP '.$response->status().').';
         }
 
         $contentType = strtolower((string) $response->header('Content-Type'));
         if ($contentType !== '' && str_contains($contentType, 'text/html')) {
-            $record->update([
-                'status' => 'failed',
-                'error_message' => 'Tautan mengarah ke halaman web, bukan file PDF.',
-            ]);
-
-            return false;
+            return 'Tautan mengarah ke halaman web, bukan file PDF.';
         }
 
         $size = is_file($pdfPath) ? filesize($pdfPath) : 0;
         if ($size === false || $size === 0) {
-            $record->update([
-                'status' => 'failed',
-                'error_message' => 'File PDF yang diunduh kosong.',
-            ]);
-
-            return false;
+            return 'File PDF yang diunduh kosong.';
         }
 
         if ($size > $maxBytes) {
-            $record->update([
-                'status' => 'failed',
-                'error_message' => 'PDF terlalu besar ('.number_format($size / 1048576, 1).' MB, batas '.(int) config('ai.full_text.max_pdf_mb', 20).' MB).',
-            ]);
-
-            return false;
+            return 'PDF terlalu besar ('.number_format($size / 1048576, 1).' MB, batas '.(int) config('ai.full_text.max_pdf_mb', 20).' MB).';
         }
 
-        return true;
+        return null;
     }
 
     private function isHttpUrl(string $url): bool

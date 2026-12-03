@@ -357,6 +357,11 @@ onBeforeUnmount(stopPolling);
                         <p v-else class="mt-3 text-xs italic text-gray-400">Abstrak tidak tersedia pada metadata sumber.</p>
                         <div class="mt-3 flex flex-wrap items-center gap-3">
                             <Link :href="articleUrl(paper)" class="inline-flex text-sm font-medium text-indigo-700 hover:text-indigo-900">Lihat detail artikel →</Link>
+                            <a
+                                v-if="paper.doi || paper.pdf_url"
+                                :href="route('projects.articles.download', { project: project.id, provider: paper.provider, id: paper.provider_id })"
+                                class="inline-flex text-sm font-medium text-indigo-700 hover:text-indigo-900"
+                            >Download PDF</a>
                             <SavePaperButton
                                 :project-id="project.id"
                                 :provider="paper.provider"

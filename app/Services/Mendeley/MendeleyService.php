@@ -27,21 +27,45 @@ class MendeleyService
 {
     /**
      * Message used whenever Mendeley is not configured on this
-     * deployment (no helper script — e.g. the hosted environment).
+     * deployment (no helper script and no OAuth app credential — e.g.
+     * a hosted environment before the Mendeley app is registered).
      * Points at the RIS/BibTeX export fallback, which always works.
      */
     public const NOT_CONFIGURED_MESSAGE = 'Mendeley tidak dikonfigurasi di deployment ini — sinkronisasi Mendeley hanya berjalan di lingkungan lokal. Gunakan ekspor RIS/BibTeX dari halaman jurnal tersimpan.';
 
     public function __construct(
         private readonly MendeleyClientInterface $client,
+        private readonly ?MendeleyClientFactory $factory = null,
     ) {}
 
-    /** True only when the helper script exists on this deployment. */
+    /**
+     * True when any Mendeley path is available on this deployment:
+     * the local vault helper, or the in-app OAuth app credential.
+     */
     public function isConfigured(): bool
+    {
+        return $this->hasHelper() || $this->isOAuthConfigured();
+    }
+
+    /** True only when the helper script exists on this deployment. */
+    public function hasHelper(): bool
     {
         $path = (string) config('mendeley.helper_path', '');
 
         return $path !== '' && is_file($path);
+    }
+
+    /** True when the app's own Mendeley OAuth credential is set (Fase 10). */
+    public function isOAuthConfigured(): bool
+    {
+        return (string) config('mendeley.client_id', '') !== ''
+            && (string) config('mendeley.client_secret', '') !== '';
+    }
+
+    /** Resolve the API client for a user: their own OAuth client, else the shared (vault) client. */
+    private function clientFor(User $user): MendeleyClientInterface
+    {
+        return $this->factory !== null ? $this->factory->forUser($user) : $this->client;
     }
 
     /**
@@ -53,7 +77,7 @@ class MendeleyService
      */
     public function statusSummary(User $user, bool $fresh = false): array
     {
-        // Hosted deployment without the helper: report the state
+        // Hosted deployment without any Mendeley path: report the state
         // without touching the database or calling anything.
         if (! $this->isConfigured()) {
             return [
@@ -65,6 +89,9 @@ class MendeleyService
                 'connected_at' => null,
                 'last_sync_at' => null,
                 'checked_at' => now()->toDateTimeString(),
+                'source' => null,
+                'auto_sync' => true,
+                'oauth_configured' => false,
             ];
         }
 
@@ -105,7 +132,9 @@ class MendeleyService
     }
 
     /**
-     * Local disable only. The vault credential is NOT revoked and the
+     * Local disable only. For an OAuth connection the stored tokens are
+     * also cleared (the user must go through OAuth again to reconnect).
+     * For a vault connection the vault credential is NOT revoked and the
      * Mendeley app is NOT touched — sync simply stops until reconnect.
      */
     public function disconnect(User $user): MendeleyConnection
@@ -115,14 +144,22 @@ class MendeleyService
             ['status' => 'disconnected']
         );
 
-        $connection->update([
+        $updates = [
             'status' => 'disconnected',
             'last_error' => null,
-        ]);
+        ];
+
+        if ($connection->source === 'oauth') {
+            $updates['access_token'] = null;
+            $updates['refresh_token'] = null;
+            $updates['token_expires_at'] = null;
+        }
+
+        $connection->update($updates);
 
         Cache::forget("mendeley:status:{$user->id}");
 
-        Log::info('mendeley.disconnected', ['user_id' => $user->id]);
+        Log::info('mendeley.disconnected', ['user_id' => $user->id, 'source' => $connection->source]);
 
         return $connection->fresh();
     }
@@ -183,10 +220,14 @@ class MendeleyService
             throw new MendeleyUnavailableException('Paper ini tidak punya judul yang bisa disimpan ke Mendeley.');
         }
 
-        $result = $this->client->addDocument([
+        $result = $this->clientFor($user)->addDocument([
             'title' => $paper->title,
             'type' => 'journal',
             'doi' => $paper->doi,
+            'authors' => $paper->authors ?? [],
+            'year' => $paper->year,
+            'source' => $paper->source,
+            'abstract' => $paper->abstract,
         ]);
 
         if ($result->rateLimited) {
@@ -281,7 +322,7 @@ class MendeleyService
 
         $this->requireConnected($user);
 
-        $result = $this->client->listDocuments($limit);
+        $result = $this->clientFor($user)->listDocuments($limit);
 
         if ($result->rateLimited) {
             throw new MendeleyRateLimitedException();
@@ -402,6 +443,33 @@ class MendeleyService
         ];
     }
 
+    /**
+     * True when a newly saved paper should be pushed to this user's
+     * Mendeley automatically: the connection is live and the user has
+     * not switched auto-sync off. A local-only check (no API call).
+     */
+    public function autoSyncEnabled(User $user): bool
+    {
+        $connection = MendeleyConnection::where('user_id', $user->id)->first();
+
+        return $connection !== null && $connection->status === 'connected' && (bool) $connection->auto_sync;
+    }
+
+    /** Switch automatic sync on/off for one user (default on). */
+    public function setAutoSync(User $user, bool $enabled): MendeleyConnection
+    {
+        $connection = MendeleyConnection::firstOrCreate(
+            ['user_id' => $user->id],
+            ['status' => 'disconnected']
+        );
+
+        $connection->update(['auto_sync' => $enabled]);
+
+        Log::info('mendeley.auto_sync', ['user_id' => $user->id, 'enabled' => $enabled]);
+
+        return $connection->fresh();
+    }
+
     private function requireConnected(User $user): void
     {
         if (! $this->isConfigured()) {
@@ -418,7 +486,7 @@ class MendeleyService
     /** Live check: profile (+ library count) → update the local row. */
     private function refreshFromLive(MendeleyConnection $connection): array
     {
-        $profile = $this->client->profile();
+        $profile = $this->clientFor($connection->user)->profile();
 
         if ($profile->rateLimited) {
             $connection->update([
@@ -447,7 +515,7 @@ class MendeleyService
         }
 
         $count = $connection->library_count;
-        $listed = $this->client->listDocuments((int) config('mendeley.import_limit', 100));
+        $listed = $this->clientFor($connection->user)->listDocuments((int) config('mendeley.import_limit', 100));
         if ($listed->ok && is_array($listed->data)) {
             $count = count($listed->data);
         }
@@ -465,7 +533,7 @@ class MendeleyService
         return $this->summaryFrom($connection->fresh(), checkedAt: now()->toDateTimeString());
     }
 
-    /** @return array{status: string, profile_name: string|null, profile_email: string|null, library_count: int, last_error: string|null, connected_at: string|null, last_sync_at: string|null, checked_at: string|null} */
+    /** @return array{status: string, profile_name: string|null, profile_email: string|null, library_count: int, last_error: string|null, connected_at: string|null, last_sync_at: string|null, checked_at: string|null, source: string|null, auto_sync: bool, oauth_configured: bool} */
     private function summaryFrom(MendeleyConnection $connection, ?string $checkedAt): array
     {
         return [
@@ -477,6 +545,9 @@ class MendeleyService
             'connected_at' => $connection->connected_at?->toDateTimeString(),
             'last_sync_at' => $connection->last_sync_at?->toDateTimeString(),
             'checked_at' => $checkedAt,
+            'source' => $connection->source,
+            'auto_sync' => (bool) $connection->auto_sync,
+            'oauth_configured' => $this->isOAuthConfigured(),
         ];
     }
 

@@ -9,7 +9,7 @@ set -e
 
 php artisan migrate --force
 
-php artisan queue:work redis --queue=telegram,academic-search,ai-analysis --tries=2 --timeout=300 --sleep=3 &
+php artisan queue:work redis --queue=telegram,academic-search,ai-analysis,mendeley --tries=2 --timeout=300 --sleep=3 &
 php artisan schedule:work &
 
 exec ethiodeploy-start
